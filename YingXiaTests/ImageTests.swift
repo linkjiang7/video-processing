@@ -77,18 +77,23 @@ final class ImageTests: XCTestCase {
     }
 
     func testHEICOnCapableDevices() async throws {
-        #if targetEnvironment(simulator)
-        throw XCTSkip("HEIC 编码需要在支持该格式的设备上验收。")
-        #else
         let supported = CGImageDestinationCopyTypeIdentifiers() as? [String] ?? []
         try XCTSkipUnless(supported.contains(UTType.heic.identifier))
+        #if targetEnvironment(simulator)
+        // Some simulators advertise the type but provide no HEVC encoder.
+        let probe = NSMutableData()
+        let test = try XCTUnwrap(CGImageDestinationCreateWithData(
+            probe as CFMutableData, UTType.heic.identifier as CFString, 1, nil))
+        let frame = try ImageEngine.Photo(still(width: 640, height: 480)).decode(edge: 0)
+        CGImageDestinationAddImage(test, frame, nil)
+        try XCTSkipUnless(CGImageDestinationFinalize(test), "当前模拟器无法编码 HEIC。")
+        #endif
         var options = Settings()
         options.imageFormat = "heic"
         let input = try still(width: 640, height: 480)
         let file = try await render(.convert, [input], options)
         let image = try ImageEngine.Photo(file)
         XCTAssertEqual(try XCTUnwrap(CGImageSourceGetType(image.source)) as String, UTType.heic.identifier)
-        #endif
     }
 
     func testTargetSizeCanReduceDimensions() async throws {

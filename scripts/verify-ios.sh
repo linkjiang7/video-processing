@@ -24,26 +24,37 @@ print(max(phones)[2])
 PY
 )"
 echo "Testing on $device"
-xcrun simctl bootstatus "$device" -b
 sim=(-configuration Debug -destination "platform=iOS Simulator,id=$device")
+simapp="$work/DerivedData/Build/Products/Debug-iphonesimulator/YingXia.app"
+if [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]]; then
+  # Only the temporary simulator test build is allowed to inspect its synthetic photo library.
+  sim+=('SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) YINGXIA_CI_PHOTOS'
+        'INFOPLIST_KEY_NSPhotoLibraryUsageDescription=Verify synthetic Live Photos in CI only.')
+fi
+xcrun simctl bootstatus "$device" -b > "$work/boot.log" 2>&1 &
+bootpid=$!
+xcodebuild "${project[@]}" "${sim[@]}" build-for-testing | tee "$artifacts/Build.log"
+wait "$bootpid" || { cat "$work/boot.log"; exit 1; }
+xcrun simctl install "$device" "$simapp"
+bundleID="$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$simapp/Info.plist")"
+if [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]]; then
+  xcrun simctl privacy "$device" grant photos "$bundleID"
+  xcrun simctl privacy "$device" grant photos-add "$bundleID"
+fi
+xcrun simctl launch --terminate-running-process "$device" "$bundleID" -AppleLanguages '(zh-Hans)' -AppleLocale zh_CN
+sleep 4
+xcrun simctl io "$device" screenshot "$artifacts/Home.png"
+xcrun simctl terminate "$device" "$bundleID"
 xcodebuild "${project[@]}" "${sim[@]}" -parallel-testing-enabled NO \
-  -resultBundlePath "$work/Tests.xcresult" test \
-  | tee "$artifacts/Tests.log"
+  -resultBundlePath "$work/Tests.xcresult" test-without-building | tee "$artifacts/Tests.log"
 test -d "$work/Tests.xcresult"
 xcrun xcresulttool get test-results summary --path "$work/Tests.xcresult" > "$artifacts/Tests.json"
 python3 - "$artifacts/Tests.json" <<'PY'
 import json, sys
 s = json.load(open(sys.argv[1]))
 print('Test summary', s.get('result'), 'passed', s.get('passedTests'), 'skipped', s.get('skippedTests'))
-assert s['result'] == 'Passed' and s['passedTests'] > 0 and s['failedTests'] == 0
+assert s['result'] == 'Passed' and s['passedTests'] >= 25 and s['failedTests'] == 0
 PY
-simapp="$work/DerivedData/Build/Products/Debug-iphonesimulator/YingXia.app"
-xcrun simctl install "$device" "$simapp"
-bundleID="$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$simapp/Info.plist")"
-xcrun simctl launch --terminate-running-process "$device" "$bundleID" -AppleLanguages '(zh-Hans)' -AppleLocale zh_CN
-sleep 4
-xcrun simctl io "$device" screenshot "$artifacts/Home.png"
-xcrun simctl terminate "$device" "$bundleID"
 xcodebuild "${project[@]}" -configuration Release -destination 'generic/platform=iOS' \
   CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build | tee "$artifacts/Release.log"
 app="$work/DerivedData/Build/Products/Release-iphoneos/YingXia.app"
@@ -52,6 +63,10 @@ test -s "$app/Assets.car"
 test -s "$app/PrivacyInfo.xcprivacy"
 plutil -lint "$app/Info.plist" "$app/PrivacyInfo.xcprivacy"
 /usr/libexec/PlistBuddy -c "Print :NSPhotoLibraryAddUsageDescription" "$app/Info.plist"
+if /usr/libexec/PlistBuddy -c "Print :NSPhotoLibraryUsageDescription" "$app/Info.plist" >/dev/null 2>&1; then
+  echo 'Unexpected read permission in Release' >&2
+  exit 1
+fi
 lipo -verify_arch arm64 "$app/YingXia"
 mkdir "$work/Payload"
 ditto "$app" "$work/Payload/YingXia.app"

@@ -24,7 +24,7 @@ struct StillPreview: View {
         }
     }
 
-    private static func decode(_ url: URL, _ edge: Int) async -> UIImage? {
+    nonisolated private static func decode(_ url: URL, _ edge: Int) async -> UIImage? {
         let opts: [CFString: Any] = [
             kCGImageSourceCreateThumbnailWithTransform: true,
             kCGImageSourceCreateThumbnailFromImageAlways: true,

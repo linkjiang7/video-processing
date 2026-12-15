@@ -1,6 +1,15 @@
 name: iOS 验收
 on:
   workflow_dispatch:
+    inputs:
+      mac:
+        type: choice
+        description: 标准 macOS 运行器
+        default: macos-26
+        options:
+          - macos-26
+          - macos-26-intel
+          - macos-15
 
 permissions:
   contents: read
@@ -8,7 +17,7 @@ permissions:
 jobs:
   verify:
     name: iPhone 模拟器测试与未签名构建
-    runs-on: macos-26
+    runs-on: ${{ inputs.mac }}
     timeout-minutes: 35
     steps:
       - name: 检出代码
