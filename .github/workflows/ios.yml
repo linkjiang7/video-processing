@@ -10,6 +10,7 @@ on:
           - macos-26
           - macos-26-intel
           - macos-15
+          - macos-15-intel
 
 permissions:
   contents: read
@@ -24,6 +25,12 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: 验证旧版本 iOS 兼容性
+        if: inputs.mac == 'macos-15-intel'
+        run: |
+          test -d /Applications/Xcode_16.4.app
+          echo 'DEVELOPER_DIR=/Applications/Xcode_16.4.app/Contents/Developer' >> "$GITHUB_ENV"
+          echo 'YINGXIA_RUNTIME=18' >> "$GITHUB_ENV"
       - name: 校验工具参数与媒体处理逻辑
         run: bash scripts/verify-core.sh
       - name: 使用 iPhoneOS SDK 校验 Swift 类型

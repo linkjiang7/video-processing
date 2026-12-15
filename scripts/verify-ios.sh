@@ -9,12 +9,13 @@ xcodebuild -version
 xcodebuild -list -project YingXia.xcodeproj
 xcrun simctl list devices available --json > "$work/devices.json"
 device="$(python3 - "$work/devices.json" <<'PY'
-import json, sys
+import json, os, sys
 devices = json.load(open(sys.argv[1]))['devices']
 phones = []
 for runtime, items in devices.items():
     if '.iOS-' not in runtime: continue
     version = tuple(map(int, runtime.split('.iOS-')[1].split('-')))
+    if os.getenv('YINGXIA_RUNTIME') and version[0] != int(os.environ['YINGXIA_RUNTIME']): continue
     for device in items:
         if version >= (17,) and device['name'].startswith('iPhone') and device.get('isAvailable'):
             # Prefer a standard-width iPhone over a model that may be absent on older runtimes.
@@ -33,7 +34,10 @@ if [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hoste
   sim+=('SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) YINGXIA_CI_PHOTOS'
         'INFOPLIST_KEY_NSPhotoLibraryUsageDescription=Verify synthetic Live Photos in CI only.')
 fi
+echo "::group::编译模拟器应用与测试"
 xcodebuild "${project[@]}" "${sim[@]}" build-for-testing | tee "$artifacts/Build.log"
+echo "::endgroup::"
+echo "Booting iOS Simulator"
 xcrun simctl bootstatus "$device" -b | tee "$artifacts/Boot.log"
 xcrun simctl install "$device" "$simapp"
 bundleID="$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$simapp/Info.plist")"
@@ -45,6 +49,7 @@ xcrun simctl launch --terminate-running-process "$device" "$bundleID" -AppleLang
 sleep 4
 xcrun simctl io "$device" screenshot "$artifacts/Home.png"
 xcrun simctl terminate "$device" "$bundleID"
+echo "Running app tests"
 xcodebuild "${project[@]}" "${sim[@]}" -parallel-testing-enabled NO \
   -resultBundlePath "$work/Tests.xcresult" -test-timeouts-enabled YES \
   -default-test-execution-time-allowance 180 -maximum-test-execution-time-allowance 360 \
@@ -57,8 +62,10 @@ s = json.load(open(sys.argv[1]))
 print('Test summary', s.get('result'), 'passed', s.get('passedTests'), 'skipped', s.get('skippedTests'))
 assert s['result'] == 'Passed' and s['passedTests'] >= 25 and s['failedTests'] == 0
 PY
+echo "::group::生成未签名 arm64 应用"
 xcodebuild "${project[@]}" -configuration Release -destination 'generic/platform=iOS' \
   CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build | tee "$artifacts/Release.log"
+echo "::endgroup::"
 app="$work/DerivedData/Build/Products/Release-iphoneos/YingXia.app"
 test -s "$app/YingXia"
 test -s "$app/Assets.car"
