@@ -92,6 +92,7 @@ struct Home: View {
                                     .contentShape(Rectangle())
                                 }
                                 .buttonStyle(.plain)
+                                .accessibilityIdentifier("tool." + tool.rawValue)
                             }
                         }
                     }
@@ -111,6 +112,7 @@ struct Home: View {
                     NavigationLink { HistoryScreen() } label: {
                         Label("本次导出", systemImage: "clock.arrow.circlepath").labelStyle(.titleAndIcon)
                     }
+                    .accessibilityIdentifier("history")
                 }
             }
             .navigationDestination(for: Tool.self) { Editor(tool: $0) }
@@ -142,6 +144,7 @@ struct Home: View {
                                       startPoint: .topLeading, endPoint: .bottomTrailing),
                         in: RoundedRectangle(cornerRadius: 23))
         }.buttonStyle(.plain)
+        .accessibilityIdentifier("tool." + Tool.live.rawValue)
     }
 }
 

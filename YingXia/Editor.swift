@@ -100,11 +100,13 @@ struct Editor: View {
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent).controlSize(.large)
+                    .accessibilityIdentifier("pick.photos")
                 }
                 Button { showingFiles = true } label: {
                     Label("从「文件」导入", systemImage: "folder").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.bordered).controlSize(.large)
+                .accessibilityIdentifier("pick.files")
             }
             .padding(.vertical, 28).frame(maxWidth: .infinity)
         } footer: {
@@ -115,7 +117,9 @@ struct Editor: View {
     private var instruction: String {
         if pair { return "选择一组实况文件" }
         if tool == .stitch { return "依次选择 2 至 30 张图片" }
-        return "选择一个\(tool.category.rawValue)文件"
+        if tool.category == .image { return "选择一张图片" }
+        if tool.category == .video { return "选择一段视频" }
+        return "选择一段音频"
     }
     private var note: String {
         if pair { return "将电脑导出的实况 ZIP 存到「文件」并轻点解压。打开文件夹，同时选中 JPG 和 MOV。" }
@@ -187,6 +191,7 @@ struct Editor: View {
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent).controlSize(.large)
+                .accessibilityIdentifier("process")
             }
         }
         .padding(.horizontal, 20).padding(.vertical, 12).background(.bar)

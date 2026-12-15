@@ -17,10 +17,12 @@ for runtime, items in devices.items():
     version = tuple(map(int, runtime.split('.iOS-')[1].split('-')))
     for device in items:
         if version >= (17,) and device['name'].startswith('iPhone') and device.get('isAvailable'):
-            phones.append((version, device['name'], device['udid']))
+            # Prefer a standard-width iPhone over a model that may be absent on older runtimes.
+            preferred = device['name'] in ('iPhone 16', 'iPhone 17')
+            phones.append((version, preferred, device['name'], device['udid']))
 if not phones:
     sys.exit('需要至少一个装有 iOS 17 或更新系统的 iPhone 模拟器。')
-print(max(phones)[2])
+print(max(phones)[-1])
 PY
 )"
 echo "Testing on $device"
@@ -31,10 +33,8 @@ if [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hoste
   sim+=('SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) YINGXIA_CI_PHOTOS'
         'INFOPLIST_KEY_NSPhotoLibraryUsageDescription=Verify synthetic Live Photos in CI only.')
 fi
-xcrun simctl bootstatus "$device" -b > "$work/boot.log" 2>&1 &
-bootpid=$!
 xcodebuild "${project[@]}" "${sim[@]}" build-for-testing | tee "$artifacts/Build.log"
-wait "$bootpid" || { cat "$work/boot.log"; exit 1; }
+xcrun simctl bootstatus "$device" -b | tee "$artifacts/Boot.log"
 xcrun simctl install "$device" "$simapp"
 bundleID="$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$simapp/Info.plist")"
 if [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]]; then
@@ -46,7 +46,9 @@ sleep 4
 xcrun simctl io "$device" screenshot "$artifacts/Home.png"
 xcrun simctl terminate "$device" "$bundleID"
 xcodebuild "${project[@]}" "${sim[@]}" -parallel-testing-enabled NO \
-  -resultBundlePath "$work/Tests.xcresult" test-without-building | tee "$artifacts/Tests.log"
+  -resultBundlePath "$work/Tests.xcresult" -test-timeouts-enabled YES \
+  -default-test-execution-time-allowance 180 -maximum-test-execution-time-allowance 360 \
+  test-without-building | tee "$artifacts/Tests.log"
 test -d "$work/Tests.xcresult"
 xcrun xcresulttool get test-results summary --path "$work/Tests.xcresult" > "$artifacts/Tests.json"
 python3 - "$artifacts/Tests.json" <<'PY'

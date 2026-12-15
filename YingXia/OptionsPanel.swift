@@ -36,7 +36,9 @@ struct OptionsPanel: View {
                 }), range: options.start...options.lastCover)
             }
             HStack {
-                Button(action: play) { Label("试听试看", systemImage: "play.circle") }
+                Button(action: play) {
+                    Label(tool.category == .audio ? "试听片段" : "预览原片", systemImage: "play.circle")
+                }
                 Spacer()
                 Text("已选 " + clockString(options.length)).monospacedDigit().foregroundStyle(.secondary)
             }

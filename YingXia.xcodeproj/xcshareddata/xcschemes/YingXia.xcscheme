@@ -8,10 +8,16 @@
       <BuildActionEntry buildForTesting="YES" buildForRunning="NO" buildForProfiling="NO" buildForArchiving="NO" buildForAnalyzing="NO">
         <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="579F9AA9AB163A4B8313CDE9" BuildableName="YingXiaTests.xctest" BlueprintName="YingXiaTests" ReferencedContainer="container:YingXia.xcodeproj"/>
       </BuildActionEntry>
+      <BuildActionEntry buildForTesting="YES" buildForRunning="NO" buildForProfiling="NO" buildForArchiving="NO" buildForAnalyzing="NO">
+        <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="F8EB093DE6C17019EAC048C5" BuildableName="YingXiaUITests.xctest" BlueprintName="YingXiaUITests" ReferencedContainer="container:YingXia.xcodeproj"/>
+      </BuildActionEntry>
     </BuildActionEntries>
   </BuildAction>
   <TestAction buildConfiguration="Debug" selectedDebuggerIdentifier="Xcode.DebuggerFoundation.Debugger.LLDB" selectedLauncherIdentifier="Xcode.DebuggerFoundation.Launcher.LLDB" shouldUseLaunchSchemeArgsEnv="YES">
-    <Testables><TestableReference skipped="NO" parallelizable="NO"><BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="579F9AA9AB163A4B8313CDE9" BuildableName="YingXiaTests.xctest" BlueprintName="YingXiaTests" ReferencedContainer="container:YingXia.xcodeproj"/></TestableReference></Testables>
+    <Testables>
+      <TestableReference skipped="NO" parallelizable="NO"><BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="579F9AA9AB163A4B8313CDE9" BuildableName="YingXiaTests.xctest" BlueprintName="YingXiaTests" ReferencedContainer="container:YingXia.xcodeproj"/></TestableReference>
+      <TestableReference skipped="NO" parallelizable="NO"><BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="F8EB093DE6C17019EAC048C5" BuildableName="YingXiaUITests.xctest" BlueprintName="YingXiaUITests" ReferencedContainer="container:YingXia.xcodeproj"/></TestableReference>
+    </Testables>
     <MacroExpansion><BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="281D848B6F852AE5DB385D9F" BuildableName="YingXia.app" BlueprintName="YingXia" ReferencedContainer="container:YingXia.xcodeproj"/></MacroExpansion>
   </TestAction>
   <LaunchAction buildConfiguration="Debug" selectedDebuggerIdentifier="Xcode.DebuggerFoundation.Debugger.LLDB" selectedLauncherIdentifier="Xcode.DebuggerFoundation.Launcher.LLDB" launchStyle="0" useCustomWorkingDirectory="NO" ignoresPersistentStateOnLaunch="NO" debugDocumentVersioning="YES" debugServiceExtension="internal" allowLocationSimulation="NO">

@@ -26,6 +26,10 @@ jobs:
           persist-credentials: false
       - name: 校验工具参数与媒体处理逻辑
         run: bash scripts/verify-core.sh
+      - name: 使用 iPhoneOS SDK 校验 Swift 类型
+        run: |
+          xcrun --sdk iphoneos swiftc -swift-version 5 -parse-as-library -typecheck \
+            -target arm64-apple-ios17.0 -module-name YingXia -sdk "$(xcrun --sdk iphoneos --show-sdk-path)" YingXia/*.swift
       - name: 运行 XCTest、启动模拟器、编译 arm64 应用
         run: bash scripts/verify-ios.sh
       - name: 保留测试报告、界面截图和构建产物

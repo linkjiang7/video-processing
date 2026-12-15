@@ -1,0 +1,54 @@
+import XCTest
+
+final class NavigationTests: XCTestCase {
+    @MainActor
+    func testToolboxNavigationAndLiveImportMode() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        app.launch()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30))
+        let all = app.descendants(matching: .any)
+        let name = "视频转实况"
+        let titles = [name, "图片格式转换", "图片压缩", "清除 EXIF", "长图拼接",
+                      "视频倒放", "视频转 GIF", "提取音频", "镜像与旋转",
+                      "视频变速", "视频压缩", "音频格式转换", "音频裁剪"]
+        let home = all.matching(identifier: "history").firstMatch
+        XCTAssertTrue(home.waitForExistence(timeout: 15))
+        for title in titles {
+            let card = all.matching(identifier: "tool." + title).firstMatch
+            for _ in 0..<4 {
+                if card.exists && card.isHittable { break }
+                app.swipeUp(velocity: .slow)
+            }
+            XCTAssertTrue(card.exists && card.isHittable, "无法打开 \(title)")
+            card.tap()
+            let files = all.matching(identifier: "pick.files").firstMatch
+            let photos = all.matching(identifier: "pick.photos").firstMatch
+            XCTAssertTrue(files.waitForExistence(timeout: 8), "缺少文件导入入口 \(title)")
+            if title.hasPrefix("音频") {
+                XCTAssertFalse(photos.exists)
+            } else {
+                XCTAssertTrue(photos.exists, "缺少相册入口 \(title)")
+            }
+            if title == name {
+                let modes = app.segmentedControls.firstMatch
+                XCTAssertTrue(modes.waitForExistence(timeout: 5))
+                modes.buttons["导入已有配对"].tap()
+                let hidden = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == NO"), object: photos)
+                XCTAssertEqual(XCTWaiter.wait(for: [hidden], timeout: 5), .completed)
+                XCTAssertTrue(files.exists)
+                modes.buttons["从视频制作"].tap()
+                XCTAssertTrue(photos.waitForExistence(timeout: 5))
+                let screenshot = XCTAttachment(screenshot: app.screenshot())
+                screenshot.name = "LivePhoto"
+                screenshot.lifetime = .keepAlways
+                add(screenshot)
+            }
+            app.navigationBars.firstMatch.buttons.firstMatch.tap()
+            XCTAssertTrue(home.waitForExistence(timeout: 8))
+        }
+        home.tap()
+        XCTAssertTrue(app.staticTexts["暂无导出"].waitForExistence(timeout: 8))
+    }
+}
