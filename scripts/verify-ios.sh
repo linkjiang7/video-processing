@@ -19,11 +19,13 @@ for runtime, items in devices.items():
     for device in items:
         if version >= (17,) and device['name'].startswith('iPhone') and device.get('isAvailable'):
             # Prefer a standard-width iPhone over a model that may be absent on older runtimes.
-            preferred = device['name'] in ('iPhone 16', 'iPhone 17')
+            preferred = device['name'] in ('iPhone 16', 'iPhone 17', 'iPhone 18 Pro')
             phones.append((version, preferred, device['name'], device['udid']))
 if not phones:
     sys.exit('需要至少一个装有 iOS 17 或更新系统的 iPhone 模拟器。')
-print(max(phones)[-1])
+version, _, model, identifier = max(phones)
+print(f"Selected {model} running iOS {'.'.join(map(str,version))}", file=sys.stderr)
+print(identifier)
 PY
 )"
 echo "Testing on $device"

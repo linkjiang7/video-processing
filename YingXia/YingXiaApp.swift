@@ -6,7 +6,7 @@ struct YingXiaApp: App {
     init() { Workspace.beginSession() }
     var body: some Scene {
         WindowGroup {
-            Home().environmentObject(history).tint(.ink)
+            Home().environmentObject(history).tint(Color.ink)
         }
     }
 }
@@ -125,11 +125,11 @@ struct Home: View {
             HStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 9) {
                     Label("实况照片", systemImage: "livephoto")
-                        .font(.caption.weight(.semibold)).foregroundStyle(.ink)
+                        .font(.caption.weight(.semibold)).foregroundStyle(Color.ink)
                     Text("视频转实况").font(.title3.bold())
                     Text("从视频制作或导入配对").font(.caption)
                     Image(systemName: "arrow.right.circle.fill")
-                        .font(.title).foregroundStyle(.ink).padding(.top, 6)
+                        .font(.title).foregroundStyle(Color.ink).padding(.top, 6)
                 }
                 .layoutPriority(1)
                 if !typeSize.isAccessibilitySize {

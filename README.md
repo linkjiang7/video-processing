@@ -24,7 +24,7 @@
 
 ## 运行和测试
 
-使用 macOS 和 Xcode 16.3 或更新版本打开 `YingXia.xcodeproj`，选中 `YingXia` 方案和 iOS 17 及以上模拟器，按 ⌘R 运行，按 ⌘U 测试。工程只用 Apple 系统框架。真机调试需要在 Signing & Capabilities 中选择自己的 Team，必要时更换 Bundle Identifier。
+使用 macOS 和 Xcode 27 打开 `YingXia.xcodeproj`，选中 `YingXia` 方案和 iOS 27 模拟器，按 ⌘R 运行，按 ⌘U 测试。默认验收系统为 iOS 27，最低部署版本保留 iOS 17。工程只用 Apple 系统框架。真机调试需要在 Signing & Capabilities 中选择自己的 Team，必要时更换 Bundle Identifier。
 
 ```sh
 # 在安装 Swift 的 macOS 或 Linux 上验证参数、时间轴与视频码率
@@ -33,7 +33,9 @@ bash scripts/verify-core.sh
 bash scripts/verify-ios.sh
 ```
 
-[GitHub Actions](../../actions/workflows/ios.yml) 提供手动触发的「iOS 验收」。工作流使用合成视频、图片和声音，生成测试报告、模拟器截图及 `YingXia-unsigned.ipa`。该 IPA 未经签名，不能直接安装。工程不含任何开发者证书和描述文件。
+[GitHub Actions](https://github.com/linkjiang7/video-processing/actions/workflows/ios.yml) 提供手动触发的「iOS 验收」。默认选择 `xcode-27`。工作流使用合成视频、图片和声音，生成测试报告、模拟器截图及 `YingXia-unsigned.ipa`。该 IPA 未经签名，不能直接安装。工程不含任何开发者证书和描述文件。
+
+只有 GitHub 托管运行器的临时模拟器测试包会读取测试相册，核对一组实况是否被识别成一个相册项目。正式包的验证会拒绝额外的相册读取权限。UI 测试会逐个打开工具，检查文件与相册入口，并切换实况导入模式。
 
 ## 使用边界
 
