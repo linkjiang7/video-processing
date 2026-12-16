@@ -2,19 +2,61 @@ import XCTest
 
 final class NavigationTests: XCTestCase {
     @MainActor
+    private func capture(_ name: String) {
+        let image = XCTAttachment(data: XCUIScreen.main.screenshot().pngRepresentation, uniformTypeIdentifier: "public.png")
+        image.name = name
+        image.lifetime = .keepAlways
+        add(image)
+    }
+
+    #if YINGXIA_CI_PHOTOS && targetEnvironment(simulator)
+    @MainActor
+    func testSavingCreatesOnePlayableLivePhotoInDisposableSimulator() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-verifySyntheticPhoto", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let permission = NSPredicate(format: "label IN %@", [
+            "Allow Full Access", "Allow Access to All Photos", "Allow All Photos",
+            "允许完全访问", "允许访问所有照片", "允许完全访问权限"
+        ] as NSArray)
+        let result = app.staticTexts["photo.test"]
+        let limit = Date().addingTimeInterval(120)
+        while Date() < limit {
+            for host in [springboard, app] {
+                let allow = host.buttons.matching(permission).firstMatch
+                if allow.exists && allow.isHittable {
+                    allow.tap()
+                    break
+                }
+            }
+            if result.exists {
+                let label = result.label
+                if label == "One playable Live Photo" { return }
+                if label.hasPrefix("Failed:") { return XCTFail(label) }
+            }
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        capture("PhotoFailure")
+        XCTFail("No PhotoKit confirmation. \(springboard.alerts.debugDescription) \(app.debugDescription)")
+    }
+    #endif
+
+    @MainActor
     func testToolboxNavigationAndLiveImportMode() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
         app.launch()
-        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30))
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 60))
         let all = app.descendants(matching: .any)
         let name = "视频转实况"
         let titles = [name, "图片格式转换", "图片压缩", "清除 EXIF", "长图拼接",
                       "视频倒放", "视频转 GIF", "提取音频", "镜像与旋转",
                       "视频变速", "视频压缩", "音频格式转换", "音频裁剪"]
         let home = all.matching(identifier: "history").firstMatch
-        XCTAssertTrue(home.waitForExistence(timeout: 15))
+        XCTAssertTrue(home.waitForExistence(timeout: 30))
         for title in titles {
             let card = all.matching(identifier: "tool." + title).firstMatch
             for _ in 0..<4 {
@@ -22,6 +64,7 @@ final class NavigationTests: XCTestCase {
                 app.swipeUp(velocity: .slow)
             }
             XCTAssertTrue(card.exists && card.isHittable, "无法打开 \(title)")
+            if title == name { capture("YingXiaHome") }
             card.tap()
             let files = all.matching(identifier: "pick.files").firstMatch
             let photos = all.matching(identifier: "pick.photos").firstMatch
@@ -40,10 +83,7 @@ final class NavigationTests: XCTestCase {
                 XCTAssertTrue(files.exists)
                 modes.buttons["从视频制作"].tap()
                 XCTAssertTrue(photos.waitForExistence(timeout: 5))
-                let screenshot = XCTAttachment(screenshot: app.screenshot())
-                screenshot.name = "LivePhoto"
-                screenshot.lifetime = .keepAlways
-                add(screenshot)
+                capture("YingXiaLivePhoto")
             }
             app.navigationBars.firstMatch.buttons.firstMatch.tap()
             XCTAssertTrue(home.waitForExistence(timeout: 8))

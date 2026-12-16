@@ -6,7 +6,8 @@ enum VideoTranscoder {
     static func encode(_ plan: VideoPlan, to file: URL, bitRate: Int, livePhoto: VideoLivePhoto?,
                        progress: @escaping ProgressReport) async throws {
         let writer = try AVAssetWriter(outputURL: file, fileType: livePhoto == nil ? .mp4 : .mov)
-        writer.shouldOptimizeForNetworkUse = true
+        // These are local exports. Avoid a second safe-save replacement of the movie at finish.
+        writer.shouldOptimizeForNetworkUse = false
         let size = plan.videoComposition.renderSize
         let videoSettings: [String: Any] = [
             AVVideoCodecKey: AVVideoCodecType.h264,

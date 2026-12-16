@@ -6,7 +6,15 @@ struct YingXiaApp: App {
     init() { Workspace.beginSession() }
     var body: some Scene {
         WindowGroup {
+            #if YINGXIA_CI_PHOTOS && targetEnvironment(simulator)
+            if ProcessInfo.processInfo.arguments.contains("-verifySyntheticPhoto") {
+                SimulatorPhotoTest()
+            } else {
+                Home().environmentObject(history).tint(Color.ink)
+            }
+            #else
             Home().environmentObject(history).tint(Color.ink)
+            #endif
         }
     }
 }

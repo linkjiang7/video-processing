@@ -30,40 +30,11 @@ PY
 )"
 echo "Testing on $device"
 sim=(-configuration Debug -destination "platform=iOS Simulator,id=$device")
-simapp="$work/DerivedData/Build/Products/Debug-iphonesimulator/YingXia.app"
 if [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]]; then
   # Only the temporary simulator test build is allowed to inspect its synthetic photo library.
   sim+=('SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) YINGXIA_CI_PHOTOS'
         'INFOPLIST_KEY_NSPhotoLibraryUsageDescription=Verify synthetic Live Photos in CI only.')
 fi
-echo "::group::编译模拟器应用与测试"
-xcodebuild "${project[@]}" "${sim[@]}" build-for-testing | tee "$artifacts/Build.log"
-echo "::endgroup::"
-echo "Booting iOS Simulator"
-xcrun simctl bootstatus "$device" -b | tee "$artifacts/Boot.log"
-xcrun simctl install "$device" "$simapp"
-bundleID="$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$simapp/Info.plist")"
-if [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]]; then
-  xcrun simctl privacy "$device" grant photos "$bundleID"
-  xcrun simctl privacy "$device" grant photos-add "$bundleID"
-fi
-xcrun simctl launch --terminate-running-process "$device" "$bundleID" -AppleLanguages '(zh-Hans)' -AppleLocale zh_CN
-sleep 4
-xcrun simctl io "$device" screenshot "$artifacts/Home.png"
-xcrun simctl terminate "$device" "$bundleID"
-echo "Running app tests"
-xcodebuild "${project[@]}" "${sim[@]}" -parallel-testing-enabled NO \
-  -resultBundlePath "$work/Tests.xcresult" -test-timeouts-enabled YES \
-  -default-test-execution-time-allowance 180 -maximum-test-execution-time-allowance 360 \
-  test-without-building | tee "$artifacts/Tests.log"
-test -d "$work/Tests.xcresult"
-xcrun xcresulttool get test-results summary --path "$work/Tests.xcresult" > "$artifacts/Tests.json"
-python3 - "$artifacts/Tests.json" <<'PY'
-import json, sys
-s = json.load(open(sys.argv[1]))
-print('Test summary', s.get('result'), 'passed', s.get('passedTests'), 'skipped', s.get('skippedTests'))
-assert s['result'] == 'Passed' and s['passedTests'] >= 25 and s['failedTests'] == 0
-PY
 echo "::group::生成未签名 arm64 应用"
 xcodebuild "${project[@]}" -configuration Release -destination 'generic/platform=iOS' \
   CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build | tee "$artifacts/Release.log"
@@ -81,7 +52,52 @@ fi
 lipo -verify_arch arm64 "$app/YingXia"
 mkdir "$work/Payload"
 ditto "$app" "$work/Payload/YingXia.app"
-ditto -c -k --keepParent "$work/Payload" "$artifacts/YingXia-unsigned.ipa"
+(cd "$work" && /usr/bin/zip -qry "$work/YingXia-unsigned.ipa" Payload)
+mv "$work/YingXia-unsigned.ipa" "$artifacts/"
 unzip -tq "$artifacts/YingXia-unsigned.ipa"
 (cd "$artifacts" && shasum -a 256 YingXia-unsigned.ipa > SHA256.txt)
+
+echo "::group::编译模拟器应用与测试"
+xcodebuild "${project[@]}" "${sim[@]}" build-for-testing | tee "$artifacts/Build.log"
+echo "::endgroup::"
+echo "Booting iOS Simulator"
+xcrun simctl bootstatus "$device" -b | tee "$artifacts/Boot.log"
+echo "Running app tests"
+test_result=0
+xcodebuild "${project[@]}" "${sim[@]}" -parallel-testing-enabled NO \
+  -resultBundlePath "$work/Tests.xcresult" -test-timeouts-enabled YES \
+  -default-test-execution-time-allowance 600 -maximum-test-execution-time-allowance 720 \
+  test-without-building | tee "$artifacts/Tests.log" || test_result=$?
+test -d "$work/Tests.xcresult"
+xcrun xcresulttool get test-results summary --path "$work/Tests.xcresult" > "$artifacts/Tests.json"
+xcrun xcresulttool export attachments --path "$work/Tests.xcresult" --output-path "$work/Attachments"
+python3 - "$artifacts" "$work/Attachments" <<'PY'
+import json, os, shutil, sys
+from pathlib import Path
+dest, source = map(Path, sys.argv[1:])
+s = json.loads((dest/'Tests.json').read_text())
+print('Test summary', s.get('result'), 'passed', s.get('passedTests'), 'skipped', s.get('skippedTests'))
+manifest = json.loads((source/'manifest.json').read_text())
+def attachments(node):
+    if isinstance(node, list):
+        for item in node: yield from attachments(item)
+    if isinstance(node, dict):
+        if 'exportedFileName' in node: yield node
+        for item in node.values(): yield from attachments(item)
+images = set()
+for entry in attachments(manifest):
+    name = entry.get('suggestedHumanReadableName', '')
+    for tag in ('YingXiaHome', 'YingXiaLivePhoto', 'PhotoFailure'):
+        if tag not in name: continue
+        path = source/entry['exportedFileName']
+        assert path.parent == source and path.read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
+        shutil.copyfile(path, dest/(tag.replace('YingXia','')+'.png'))
+        print('Screenshot', name, path.stat().st_size)
+        images.add(tag)
+if os.getenv('RUNNER_ENVIRONMENT') == 'github-hosted':
+    assert 'testSavingCreatesOnePlayableLivePhotoInDisposableSimulator' in (dest/'Tests.log').read_text()
+assert s['result'] == 'Passed' and s['passedTests'] >= 27 and s['failedTests'] == 0, s.get('testFailures')
+assert {'YingXiaHome','YingXiaLivePhoto'} <= images, str(manifest)[:2000]
+PY
+test "$test_result" -eq 0
 echo "Unsigned device build and test reports are in $artifacts"

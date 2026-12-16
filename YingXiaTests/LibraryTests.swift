@@ -3,44 +3,6 @@ import XCTest
 @testable import YingXia
 
 final class LibraryTests: XCTestCase {
-    #if YINGXIA_CI_PHOTOS && targetEnvironment(simulator)
-    // Enabled only in a disposable GitHub-hosted simulator. The shipping target has add-only access.
-    func testSavingCreatesOnePlayableLivePhotoInDisposableSimulator() async throws {
-        guard PHPhotoLibrary.authorizationStatus(for: .readWrite) == .authorized,
-              PHPhotoLibrary.authorizationStatus(for: .addOnly) == .authorized else {
-            return XCTFail("未能在临时模拟器中配置照片权限。")
-        }
-        let original = try await VideoFixture.make(in: scratch(), sound: true)
-        let selected = try await Selection.load(tool: .live, pair: false, files: [original])
-        defer { Workspace.discard(selected.folder) }
-        let options = Settings(tool: .live, duration: selected.duration)
-        let product = try await Processor.process(.live, selection: selected, options: options, pair: false) { _ in }
-        defer { Workspace.discard(product.folder) }
-        func identifiers() -> Set<String> {
-            let assets = PHAsset.fetchAssets(with: nil)
-            var ids = Set<String>()
-            for index in 0..<assets.count { ids.insert(assets.object(at: index).localIdentifier) }
-            return ids
-        }
-        let before = identifiers()
-        try await Library.save(product)
-        var created = identifiers().subtracting(before)
-        for _ in 0..<20 where created.isEmpty {
-            try await Task.sleep(nanoseconds: 250_000_000)
-            created = identifiers().subtracting(before)
-        }
-        XCTAssertEqual(created.count, 1)
-        let result = PHAsset.fetchAssets(withLocalIdentifiers: Array(created), options: nil)
-        let asset = try XCTUnwrap(result.firstObject)
-        XCTAssertEqual(asset.mediaType, .image)
-        XCTAssertTrue(asset.mediaSubtypes.contains(.photoLive))
-        let resources = PHAssetResource.assetResources(for: asset).map(\.type)
-        XCTAssertTrue(resources.contains(.photo))
-        XCTAssertTrue(resources.contains(.pairedVideo))
-        XCTAssertTrue(product.files.allSatisfy { fileSize($0) > 0 })
-    }
-    #endif
-
     private func scratch() throws -> URL {
         let url = try Workspace.makeFolder()
         addTeardownBlock { Workspace.discard(url) }

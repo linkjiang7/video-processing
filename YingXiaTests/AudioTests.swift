@@ -11,10 +11,10 @@ final class AudioTests: XCTestCase {
     }
 
     // 两秒立体声。两条坡度不同、符号相反的波形可检出裁剪偏移和倒放时左右声道错位。
-    private func makeAudio(in folder: URL) throws -> URL {
+    private func makeAudio(in folder: URL, channels: Int = 2) throws -> URL {
         let url = folder.appendingPathComponent("输入 样本.wav")
         let file = try AVAudioFile(forWriting: url, settings: [
-            AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 48000.0, AVNumberOfChannelsKey: 2,
+            AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 48000.0, AVNumberOfChannelsKey: channels,
             AVLinearPCMBitDepthKey: 16, AVLinearPCMIsBigEndianKey: false,
             AVLinearPCMIsFloatKey: false, AVLinearPCMIsNonInterleaved: false
         ])
@@ -23,7 +23,7 @@ final class AudioTests: XCTestCase {
         let samples = try XCTUnwrap(data.floatChannelData)
         for frame in 0..<96000 {
             samples[0][frame] = 0.10 + Float(frame % 4001) / 8000
-            samples[1][frame] = -0.25 - Float(frame % 7001) / 18000
+            if channels == 2 { samples[1][frame] = -0.25 - Float(frame % 7001) / 18000 }
         }
         try file.write(from: data)
         if #available(iOS 18, *) { file.close() }
@@ -103,12 +103,31 @@ final class AudioTests: XCTestCase {
         for ch in 0..<2 {
             let track = try XCTUnwrap(reversed.dropFirst(ch).first)
             guard track.count == 86400 else { return XCTFail("倒放后的帧数为 \(track.count)") }
-            for i in [0, 1, 8191, 8192, 8193, 16383, 16384, 70000, 86399] {
-                XCTAssertEqual(track[i], original[ch][91199 - i], accuracy: 0.0002)
+            if let i = track.indices.first(where: { abs(track[$0] - original[ch][91199 - $0]) > 0.0002 }) {
+                XCTFail("声道 \(ch) 的第 \(i) 帧倒序错误")
             }
         }
         let files = try FileManager.default.contentsOfDirectory(atPath: folder.path)
         XCTAssertEqual(Set(files), Set([input.lastPathComponent, result.lastPathComponent]))
+    }
+
+    func testReverseMonoAtBlockBoundaries() async throws {
+        for frames in [8191, 8192, 8193] {
+            let folder = try makeFolder()
+            let input = try makeAudio(in: folder, channels: 1)
+            var options = Settings()
+            options.end = Double(frames) / 48000
+            let job = Job(tool: .reverse, inputs: [input], folder: folder, options: options)
+            let url = try await AudioEngine.reversedWAV(job) { _ in }
+            let output = try decode(url)
+            XCTAssertEqual(output.count, 1)
+            let reversed = try XCTUnwrap(output.first)
+            let source = try XCTUnwrap(decode(input).first)
+            guard reversed.count == frames else { return XCTFail("单声道片段长度错误") }
+            for i in [0, 1, frames / 2, frames - 2, frames - 1] {
+                XCTAssertEqual(reversed[i], source[frames - 1 - i], accuracy: 0.0002)
+            }
+        }
     }
 
     func testExtractVideoAudioAndRejectSilentVideo() async throws {
@@ -145,15 +164,17 @@ final class AudioTests: XCTestCase {
         } catch is MediaError { }
         options.end = 2
         let job = Job(tool: .reverse, inputs: [input], folder: folder, options: options)
-        let task = Task.detached {
-            try await AudioEngine.reversedWAV(job) { fraction in
-                if fraction > 0.1 { withUnsafeCurrentTask { $0?.cancel() } }
+        for threshold in [0.1, 0.75] {
+            let task = Task.detached {
+                try await AudioEngine.reversedWAV(job) { fraction in
+                    if fraction > threshold { withUnsafeCurrentTask { $0?.cancel() } }
+                }
             }
+            do {
+                _ = try await task.value
+                XCTFail("取消后仍返回结果")
+            } catch is CancellationError { }
+            XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path), [input.lastPathComponent])
         }
-        do {
-            _ = try await task.value
-            XCTFail("取消后仍返回结果")
-        } catch is CancellationError { }
-        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path), [input.lastPathComponent])
     }
 }

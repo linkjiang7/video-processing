@@ -30,17 +30,26 @@ enum VideoEngine {
             throw MediaError("请设置封面并选取 0.5 至 3 秒的片段。")
         }
 
-        var reversedAudio: URL?
-        defer {
-            if let reversedAudio { try? FileManager.default.removeItem(at: reversedAudio) }
+        let manager = FileManager.default
+        let ext = live ? "mov" : "mp4"
+        let outputs = live ? [job.output("jpg"), job.output(ext)] : [job.output(ext)]
+        guard outputs.allSatisfy({ !manager.fileExists(atPath: $0.path) }) else {
+            throw MediaError("输出文件已存在，请更换保存位置。")
         }
+        // AVAssetWriter can leave .sb-* siblings on cancellation. Keep every intermediate
+        // resource inside this job's private directory and only publish completed files.
+        let staging = job.folder.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try manager.createDirectory(at: staging, withIntermediateDirectories: false)
+        defer { try? manager.removeItem(at: staging) }
+        let movie = staging.appendingPathComponent("render." + ext)
+        let jpeg = staging.appendingPathComponent("render.jpg")
         var audio: AVAssetTrack?
         // Retain the temporary asset while the composition is reading its track.
         var wav: AVURLAsset?
         if !options.mute, let original = try await asset.loadTracks(withMediaType: .audio).first {
             if job.tool == .reverse {
-                let file = try await AudioEngine.reversedWAV(job) { progress(0.14 * $0) }
-                reversedAudio = file
+                let audioJob = Job(tool: job.tool, inputs: job.inputs, folder: staging, options: options)
+                let file = try await AudioEngine.reversedWAV(audioJob) { progress(0.14 * $0) }
                 let reversed = AVURLAsset(url: file)
                 wav = reversed
                 audio = try await reversed.loadTracks(withMediaType: .audio).first
@@ -52,20 +61,7 @@ enum VideoEngine {
         defer { withExtendedLifetime((asset, wav)) {} }
 
         let plan = try await VideoPlan(job: job, source: source, audio: audio, clip: clip)
-        let movie = job.output(live ? "mov" : "mp4")
-        let jpeg = movie.deletingPathExtension().appendingPathExtension("jpg")
-        let outputs = live ? [jpeg, movie] : [movie]
-        guard outputs.allSatisfy({ !FileManager.default.fileExists(atPath: $0.path) }) else {
-            throw MediaError("输出文件已存在，请更换保存位置。")
-        }
-        var complete = false
-        defer {
-            if !complete {
-                for file in outputs { try? FileManager.default.removeItem(at: file) }
-            }
-        }
-
-        let initial = reversedAudio == nil ? 0.02 : 0.15
+        let initial = wav == nil ? 0.02 : 0.15
         progress(initial)
         let pair = live ? VideoLivePhoto(cover: options.cover - clip.start.seconds, timing: plan.timing) : nil
         var bitRate = plan.budget.bitRate
@@ -81,14 +77,26 @@ enum VideoEngine {
             guard bytes > 0 else { throw MediaError("视频写入失败。") }
             guard let reduced = try plan.budget.retryRate(bytes: bytes, attempt: attempt) else { break }
             bitRate = reduced
-            try FileManager.default.removeItem(at: movie)
+            try manager.removeItem(at: movie)
         }
 
         if let pair {
             try await pair.writeCover(from: movie, to: jpeg)
         }
-        try Task.checkCancellation()
-        complete = true
+        // A second file can fail to move, e.g. if another export claimed its name.
+        // Roll back only the files this job actually created.
+        var published: [URL] = []
+        do {
+            for (source, destination) in zip(live ? [jpeg, movie] : [movie], outputs) {
+                try Task.checkCancellation()
+                try manager.moveItem(at: source, to: destination)
+                published.append(destination)
+            }
+            try Task.checkCancellation()
+        } catch {
+            for file in published { try? manager.removeItem(at: file) }
+            throw error
+        }
         progress(1)
         return outputs
     }

@@ -3,98 +3,6 @@ import ImageIO
 import XCTest
 @testable import YingXia
 
-/// A two-second movie generated entirely on the test device. Red, then blue, with a green stripe
-/// on the left. The optional stereo tone changes from 440 Hz to 880 Hz at the one-second mark.
-enum VideoFixture {
-    static func make(in folder: URL, sound: Bool = false, portrait: Bool = false) async throws -> URL {
-        let stem = folder.appendingPathComponent(UUID().uuidString)
-        let movie = stem.appendingPathExtension("mp4")
-        let writer = try AVAssetWriter(outputURL: movie, fileType: .mp4)
-        let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
-            AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: 160, AVVideoHeightKey: 96
-        ])
-        if portrait { input.transform = CGAffineTransform(a: 0, b: 1, c: -1, d: 0, tx: 96, ty: 0) }
-        let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: nil)
-        guard writer.canAdd(input) else { throw MediaError("无法添加测试轨道。") }
-        writer.add(input)
-        guard writer.startWriting() else { throw writer.error ?? MediaError("无法生成测试视频。") }
-        writer.startSession(atSourceTime: .zero)
-        for i in 0..<60 {
-            let deadline = ContinuousClock.now.advanced(by: .seconds(30))
-            while !input.isReadyForMoreMediaData {
-                guard writer.status == .writing, ContinuousClock.now < deadline else {
-                    throw writer.error ?? MediaError("测试视频编码超时。")
-                }
-                try await Task.sleep(nanoseconds: 2_000_000)
-            }
-            guard adaptor.append(try frame(secondHalf: i >= 30), withPresentationTime: CMTime(value: Int64(i), timescale: 30))
-            else { throw writer.error ?? MediaError("无法生成测试帧。") }
-        }
-        input.markAsFinished()
-        writer.endSession(atSourceTime: CMTime(value: 2, timescale: 1))
-        await writer.finishWriting()
-        guard writer.status == .completed else { throw writer.error ?? MediaError("测试视频写入失败。") }
-        guard sound else { return movie }
-
-        let audioFile = stem.appendingPathExtension("m4a")
-        let combined = folder.appendingPathComponent(UUID().uuidString + ".mp4")
-        defer {
-            try? FileManager.default.removeItem(at: movie)
-            try? FileManager.default.removeItem(at: audioFile)
-        }
-        try tone(to: audioFile)
-        let timeline = AVMutableComposition()
-        let interval = CMTimeRange(start: .zero, duration: CMTime(value: 2, timescale: 1))
-        let sources = [AVURLAsset(url: movie), AVURLAsset(url: audioFile)]
-        for (asset, kind) in zip(sources, [AVMediaType.video, AVMediaType.audio]) {
-            let tracks = try await asset.loadTracks(withMediaType: kind)
-            let original = try XCTUnwrap(tracks.first)
-            let track = try XCTUnwrap(timeline.addMutableTrack(withMediaType: kind, preferredTrackID: kCMPersistentTrackID_Invalid))
-            try track.insertTimeRange(interval, of: original, at: .zero)
-            if kind == .video { track.preferredTransform = try await original.load(.preferredTransform) }
-        }
-        let mux = try XCTUnwrap(AVAssetExportSession(asset: timeline, presetName: AVAssetExportPresetPassthrough))
-        mux.outputURL = combined
-        mux.outputFileType = .mp4
-        await mux.export()
-        guard mux.status == .completed else { throw mux.error ?? MediaError("测试音轨合并失败。") }
-        return combined
-    }
-
-    private static func frame(secondHalf: Bool) throws -> CVPixelBuffer {
-        var buffer: CVPixelBuffer?
-        let result = CVPixelBufferCreate(kCFAllocatorDefault, 160, 96, kCVPixelFormatType_32BGRA, nil, &buffer)
-        guard result == kCVReturnSuccess, let buffer else { throw MediaError("无法创建像素缓存。") }
-        CVPixelBufferLockBaseAddress(buffer, [])
-        defer { CVPixelBufferUnlockBaseAddress(buffer, []) }
-        let base = try XCTUnwrap(CVPixelBufferGetBaseAddress(buffer))
-        for y in 0..<96 {
-            let row = base.advanced(by: y * CVPixelBufferGetBytesPerRow(buffer)).assumingMemoryBound(to: UInt32.self)
-            for x in 0..<160 {
-                row[x] = x < 24 ? 0xff00ff00 : (secondHalf ? 0xff0000ff : 0xffff0000)
-            }
-        }
-        return buffer
-    }
-
-    private static func tone(to url: URL) throws {
-        let file = try AVAudioFile(forWriting: url, settings: [
-            AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 48_000, AVNumberOfChannelsKey: 2,
-            AVEncoderBitRateKey: 128_000
-        ])
-        let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: 96_000))
-        buffer.frameLength = 96_000
-        let channels = try XCTUnwrap(buffer.floatChannelData)
-        for i in 0..<96_000 {
-            let frequency = i < 48_000 ? 440.0 : 880.0
-            let value = Float(0.35 * sin(2 * Double.pi * frequency * Double(i) / 48_000))
-            channels[0][i] = value
-            channels[1][i] = value
-        }
-        try file.write(from: buffer)
-    }
-}
-
 final class VideoTests: XCTestCase {
     private func makeFolder() throws -> URL {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -107,7 +15,10 @@ final class VideoTests: XCTestCase {
         var options = Settings(tool: tool, duration: 2)
         change(&options)
         let job = Job(tool: tool, inputs: [input], folder: try makeFolder(), options: options)
-        return try await VideoEngine.run(job) { _ in }
+        let result = try await VideoEngine.run(job) { _ in }
+        let contents = try FileManager.default.contentsOfDirectory(atPath: job.folder.path)
+        XCTAssertEqual(contents.sorted(), result.map(\.lastPathComponent).sorted(), tool.rawValue)
+        return result
     }
 
     private func image(_ movie: URL, at seconds: Double) async throws -> CGImage {
@@ -190,7 +101,12 @@ final class VideoTests: XCTestCase {
     func testSpeedKeepsAudioAndChangesDuration() async throws {
         let input = try await VideoFixture.make(in: makeFolder(), sound: true)
         for rate in [0.5, 2.0] {
-            let files = try await encode(.speed, input: input) { $0.rate = rate; $0.keepPitch = rate > 1 }
+            let files = try await encode(.speed, input: input) {
+                $0.rate = rate
+                $0.keepPitch = rate > 1
+            }
+            XCTAssertEqual(files.map(\.lastPathComponent), ["映匣-视频变速.mp4"])
+            XCTAssertGreaterThan(fileSize(files[0]), 0)
             let movie = AVURLAsset(url: files[0])
             let duration = try await movie.load(.duration)
             let tracks = try await movie.loadTracks(withMediaType: .audio)
@@ -225,6 +141,7 @@ final class VideoTests: XCTestCase {
     func testCancellationRemovesPartialMovieAndKeepsInput() async throws {
         let folder = try makeFolder()
         let input = try await VideoFixture.make(in: folder)
+        let original = try Data(contentsOf: input)
         let job = Job(tool: .rotate, inputs: [input], folder: folder, options: Settings(tool: .rotate, duration: 2))
         let task = Task {
             try await VideoEngine.run(job) { fraction in
@@ -236,5 +153,11 @@ final class VideoTests: XCTestCase {
             XCTFail("取消后不应交付半成品。")
         } catch is CancellationError {}
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path), [input.lastPathComponent])
+        XCTAssertEqual(try Data(contentsOf: input), original)
+        // A cancelled export must not block reusing the same destination.
+        let retry = try await VideoEngine.run(job) { _ in }
+        XCTAssertEqual(retry, [job.output("mp4")])
+        let names = try FileManager.default.contentsOfDirectory(atPath: folder.path)
+        XCTAssertEqual(names.sorted(), [input.lastPathComponent, retry[0].lastPathComponent].sorted())
     }
 }

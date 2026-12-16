@@ -31,7 +31,7 @@ enum AudioEngine {
                             ext: ext, fade: job.tool == .trim && !reverse)
         let destination = job.output(ext)
         let temporary = job.folder.appendingPathComponent(UUID().uuidString + "." + ext)
-        let scratch = job.folder.appendingPathComponent(UUID().uuidString + ".caf")
+        let scratch = job.folder.appendingPathComponent(UUID().uuidString + ".pcm")
         defer {
             try? FileManager.default.removeItem(at: scratch)
             try? FileManager.default.removeItem(at: temporary)
@@ -41,17 +41,20 @@ enum AudioEngine {
         // 先按原时间轴解码。倒放时只在磁盘存一份中间音轨，内存占用与时长无关。
         let reader = try AVAssetReader(asset: asset)
         try autoreleasepool {
-            let output = try clip.writer(url: reverse ? scratch : temporary, kbps: options.kbps)
+            let output = try clip.writer(url: temporary, kbps: options.kbps)
             defer { if #available(iOS 18, *) { output.close() } }
-            try clip.decode(reader: reader, track: track, output: output, allowSilence: reverse) {
-                progress($0 * (reverse ? 0.65 : 0.99))
-            }
-        }
-        if reverse {
-            try autoreleasepool {
-                let output = try clip.writer(url: temporary, kbps: options.kbps)
-                defer { if #available(iOS 18, *) { output.close() } }
-                try clip.reverse(from: scratch, to: output) { progress(0.65 + 0.34 * $0) }
+            if reverse {
+                try Data().write(to: scratch, options: .withoutOverwriting)
+                let pcm = try FileHandle(forUpdating: scratch)
+                defer { try? pcm.close() }
+                try clip.decode(reader: reader, track: track, output: output, scratch: pcm) {
+                    progress(0.65 * $0)
+                }
+                try clip.reverse(from: pcm, to: output) { progress(0.65 + 0.34 * $0) }
+            } else {
+                try clip.decode(reader: reader, track: track, output: output, scratch: nil) {
+                    progress(0.99 * $0)
+                }
             }
         }
         try Task.checkCancellation()
@@ -74,6 +77,7 @@ enum AudioEngine {
         let count: Int
         let fadeFrames: Int
         let blockSize: AVAudioFrameCount = 8192
+        var bytesPerFrame: Int { channels * MemoryLayout<Float>.size }
 
         init(options: Settings, duration: Double, stream: AudioStreamBasicDescription,
              ext: String, fade: Bool) throws {
@@ -120,7 +124,7 @@ enum AudioEngine {
         }
 
         func decode(reader: AVAssetReader, track: AVAssetTrack, output: AVAudioFile,
-                    allowSilence: Bool, progress: (Double) -> Void) throws {
+                    scratch: FileHandle?, progress: (Double) -> Void) throws {
             let timescale = CMTimeScale(rate)
             reader.timeRange = CMTimeRange(start: CMTime(value: Int64(start), timescale: timescale),
                                            duration: CMTime(value: Int64(count), timescale: timescale))
@@ -157,7 +161,12 @@ enum AudioEngine {
                     } else {
                         samples.update(repeating: 0, count: n * channels)
                     }
-                    try output.write(from: buffer)
+                    if let scratch {
+                        // 只保存交错的 Float32 样本，按帧号即可定位到每一块的第一个字节。
+                        try scratch.write(contentsOf: Data(bytes: samples, count: n * bytesPerFrame))
+                    } else {
+                        try output.write(from: buffer)
+                    }
                     cursor += n
                     let fraction = Double(cursor) / Double(count)
                     if fraction - reported >= 0.005 {
@@ -173,7 +182,7 @@ enum AudioEngine {
                       let pcm = CMAudioFormatDescriptionGetStreamBasicDescription(format)?.pointee,
                       sample.numSamples <= Int(Int32.max),
                       pcm.mSampleRate == Double(rate), pcm.mChannelsPerFrame == UInt32(channels),
-                      pcm.mBytesPerFrame == UInt32(channels * MemoryLayout<Float>.size),
+                      pcm.mBytesPerFrame == UInt32(bytesPerFrame),
                       pcm.mFormatFlags & kAudioFormatFlagIsFloat != 0 else {
                     throw MediaError("设备不支持将此音轨转换为所选格式")
                 }
@@ -191,7 +200,7 @@ enum AudioEngine {
             }
             try Task.checkCancellation()
             guard reader.status == .completed else { throw reader.error ?? MediaError("音频未能完整解码") }
-            guard hasAudio || allowSilence else { throw MediaError("所选时间内没有可提取的声音") }
+            guard hasAudio || scratch != nil else { throw MediaError("所选时间内没有可提取的声音") }
             try write(until: count)
         }
 
@@ -219,21 +228,29 @@ enum AudioEngine {
             }
         }
 
-        func reverse(from url: URL, to output: AVAudioFile, progress: (Double) -> Void) throws {
-            let input = try AVAudioFile(forReading: url, commonFormat: .pcmFormatFloat32, interleaved: true)
-            guard input.length == Int64(count),
-                  let block = AVAudioPCMBuffer(pcmFormat: input.processingFormat, frameCapacity: blockSize),
-                  block.stride == channels else { throw MediaError("音频中间文件不完整") }
+        func reverse(from input: FileHandle, to output: AVAudioFile, progress: (Double) -> Void) throws {
+            guard try input.seekToEnd() == UInt64(count * bytesPerFrame),
+                  let block = AVAudioPCMBuffer(pcmFormat: output.processingFormat, frameCapacity: blockSize),
+                  block.stride == channels, let samples = block.floatChannelData?.pointee else {
+                throw MediaError("音频中间文件不完整")
+            }
             var remaining = count
             var reported = 0.0
             while remaining > 0 {
                 try Task.checkCancellation()
                 let n = min(remaining, Int(blockSize))
                 remaining -= n
-                input.framePosition = Int64(remaining)
-                try input.read(into: block, frameCount: AVAudioFrameCount(n))
-                guard block.frameLength == AVAudioFrameCount(n), let samples = block.floatChannelData?.pointee else {
-                    throw MediaError("读取倒放音频失败")
+                block.frameLength = AVAudioFrameCount(n)
+                try input.seek(toOffset: UInt64(remaining * bytesPerFrame))
+                // 即使单次读取只返回部分字节，仍需补齐整块再反转，避免截断尾帧。
+                let target = UnsafeMutableRawBufferPointer(start: samples, count: n * bytesPerFrame)
+                var filled = 0
+                while filled < target.count {
+                    try Task.checkCancellation()
+                    guard let data = try input.read(upToCount: target.count - filled), !data.isEmpty else {
+                        throw MediaError("倒放音频中间文件意外结束")
+                    }
+                    filled += data.copyBytes(to: UnsafeMutableRawBufferPointer(rebasing: target[filled...]))
                 }
                 reverseFrames(samples, frames: n)
                 try output.write(from: block)

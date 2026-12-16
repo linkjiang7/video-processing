@@ -20,7 +20,7 @@ jobs:
   verify:
     name: iPhone 模拟器测试与未签名构建
     runs-on: ${{ inputs.mac }}
-    timeout-minutes: 35
+    timeout-minutes: 50
     steps:
       - name: 检出代码
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
