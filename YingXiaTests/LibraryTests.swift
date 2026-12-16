@@ -30,6 +30,25 @@ final class LibraryTests: XCTestCase {
         XCTAssertEqual(try files.map { try Data(contentsOf: $0) }, original)
     }
 
+    func testImportsDesktopLivePhotosInLandscapeAndPortrait() async throws {
+        // These files are byte-for-byte output of the desktop tool with synthetic bars and tone.
+        let bundle = Bundle(for: LibraryTests.self)
+        for (name, expected) in [("desktop-landscape", CGSize(width: 640, height: 360)),
+                                 ("desktop-portrait", CGSize(width: 360, height: 640))] {
+            let original = try ["jpg", "mov"].map { ext in
+                try XCTUnwrap(bundle.url(forResource: name, withExtension: ext))
+            }
+            let selection = try await Selection.load(tool: .live, pair: true, files: Array(original.reversed()))
+            defer { Workspace.discard(selection.folder) }
+            let product = try await Processor.process(.live, selection: selection, options: Settings(), pair: true) { _ in }
+            defer { Workspace.discard(product.folder) }
+            let livePhoto = try await LivePair.preview(product.files)
+            XCTAssertEqual(livePhoto.size, expected, name)
+            XCTAssertEqual(try product.files.map { try Data(contentsOf: $0) },
+                           try original.map { try Data(contentsOf: $0) }, name)
+        }
+    }
+
     func testMixedLiveIdentifiersAndMissingFilesAreRejected() async throws {
         let movie = try await VideoFixture.make(in: scratch())
         let a = try await liveFiles(from: movie)

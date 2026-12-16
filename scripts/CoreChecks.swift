@@ -9,6 +9,18 @@ enum CoreChecks {
         precondition(Tool.allCases.filter { $0.matches("gif", in: .all) } == [.gif])
         precondition(clockString(59.999) == "01:00.00")
         precondition(clockString(0.159) == "00:00.16")
+        precondition(clockString(.nan) == "--:--.--")
+        precondition(clockString(1e40) == "--:--.--")
+        precondition(clockString(123 * 60 + 5.42) == "123:05.42")
+        var compress = Settings(tool: .videozip, duration: 4)
+        for size in [0, 0.15, 1.25, 10, 1_000_000] {
+            compress.targetMB = size
+            try compress.validate(.videozip, duration: 4)
+        }
+        for size in [-1, Double.nan, Double.infinity, 1_000_001, Double(Int.max)] {
+            compress.targetMB = size
+            precondition((try? compress.validate(.videozip, duration: 4)) == nil)
+        }
         let dimensions = [CGSize(width: 160, height: 96), CGSize(width: 1080, height: 1920),
                           CGSize(width: 3840, height: 2160)]
         var cases = 0

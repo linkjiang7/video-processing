@@ -6,6 +6,7 @@ struct OptionsPanel: View {
     let duration: Double
     let seek: (Double) -> Void
     let play: () -> Void
+    @FocusState private var editingSize: Bool
 
     var body: some View {
         if tool.category != .image && tool != .audio { timeline }
@@ -117,8 +118,16 @@ struct OptionsPanel: View {
             Spacer()
             TextField("0", value: value, format: .number.grouping(.never))
                 .keyboardType(.numberPad).multilineTextAlignment(.trailing).frame(maxWidth: 116)
+                .focused($editingSize)
                 .accessibilityLabel(title)
             Text(unit).foregroundStyle(.secondary)
+        }.toolbar { sizeKeyboard }
+    }
+
+    @ToolbarContentBuilder private var sizeKeyboard: some ToolbarContent {
+        ToolbarItemGroup(placement: .keyboard) {
+            Spacer()
+            Button("完成") { editingSize = false }
         }
     }
 
@@ -171,8 +180,15 @@ struct OptionsPanel: View {
                 if !options.mute { Toggle("保持音调", isOn: $options.keepPitch) }
             }
             if tool == .videozip {
-                numberField("体积上限", value: Binding(get: { Int(options.targetMB) },
-                                                      set: { options.targetMB = Double(max($0, 0)) }), unit: "MB")
+                HStack {
+                    Text("体积上限")
+                    Spacer()
+                    TextField("0", value: $options.targetMB,
+                              format: .number.grouping(.never).precision(.fractionLength(0...3)))
+                        .keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(maxWidth: 116)
+                        .focused($editingSize).accessibilityLabel("体积上限")
+                    Text("MB").foregroundStyle(.secondary)
+                }.toolbar { sizeKeyboard }
             }
             Picker("最长边", selection: $options.videoEdge) {
                 if tool != .live { Text("自动，最多 3840").tag(0) }
@@ -180,7 +196,7 @@ struct OptionsPanel: View {
             }
             Toggle("静音导出", isOn: $options.mute)
         } header: { Text("视频设置") } footer: {
-            if tool == .videozip { Text("填 0 则按分辨率自动分配码率。输出大小还取决于画面内容和片段长度。") }
+            if tool == .videozip { Text("支持小数，例如 1.5 MB。填 0 则按分辨率自动分配码率。输出大小还取决于画面内容和片段长度。") }
             if tool == .reverse { Text("保留声音时，音轨也会倒放。长视频会占用更多临时空间。") }
         }
     }

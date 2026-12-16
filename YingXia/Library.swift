@@ -98,7 +98,12 @@ struct Selection {
             } else {
                 let asset = AVURLAsset(url: urls[0])
                 duration = try await asset.load(.duration).seconds
-                guard duration.isFinite, duration > 0 else { throw MediaError("无法读取媒体时长。") }
+                guard duration.isFinite, duration > 0, duration < 1_000_000_000 else {
+                    throw MediaError("无法读取媒体时长。")
+                }
+                if tool == .live && duration < 0.4999 {
+                    throw MediaError("实况照片需要至少 0.5 秒的画面，请选择长一点的视频。")
+                }
                 let type: AVMediaType = tool.category == .audio ? .audio : .video
                 guard try await !asset.loadTracks(withMediaType: type).isEmpty else {
                     throw MediaError(type == .audio ? "没有找到音轨。" : "没有找到视频画面。")

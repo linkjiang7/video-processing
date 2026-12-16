@@ -149,6 +149,9 @@ struct Settings: Sendable {
         if tool == .rotate && !mirrorX && !mirrorY && rotation == 0 {
             throw MediaError("请选择旋转角度或镜像方向。")
         }
+        if tool == .videozip && (!targetMB.isFinite || !(0...1_000_000).contains(targetMB)) {
+            throw MediaError("视频体积请输入 0 到 1000000 MB 之间的数字。")
+        }
     }
 }
 
@@ -186,6 +189,7 @@ func sizeString(_ bytes: Int64) -> String {
 }
 
 func clockString(_ seconds: Double) -> String {
-    let ticks = max(0, Int((seconds * 100).rounded()))
-    return String(format: "%02d:%02d.%02d", ticks / 6000, ticks / 100 % 60, ticks % 100)
+    guard seconds.isFinite, abs(seconds) < 4_000_000_000 else { return "--:--.--" }
+    let ticks = max(0, Int64((seconds * 100).rounded()))
+    return String(format: "%02lld:%02lld.%02lld", ticks / 6000, ticks / 100 % 60, ticks % 100)
 }
