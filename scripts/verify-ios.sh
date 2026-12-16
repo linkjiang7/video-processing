@@ -49,7 +49,7 @@ if /usr/libexec/PlistBuddy -c "Print :NSPhotoLibraryUsageDescription" "$app/Info
   echo 'Unexpected read permission in Release' >&2
   exit 1
 fi
-lipo -verify_arch arm64 "$app/YingXia"
+lipo "$app/YingXia" -verify_arch arm64
 mkdir "$work/Payload"
 ditto "$app" "$work/Payload/YingXia.app"
 (cd "$work" && /usr/bin/zip -qry "$work/YingXia-unsigned.ipa" Payload)
