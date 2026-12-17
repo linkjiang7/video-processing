@@ -37,6 +37,8 @@ bash scripts/verify-ios.sh
 
 [GitHub Actions](https://github.com/linkjiang7/video-processing/actions/workflows/ios.yml) 提供手动触发的「iOS 验收」。默认选择 `xcode-27` 和 iOS 27.3，另可指定 27.2 或 27.4。临时 Mac 缺少对应运行时时，会通过 Xcode 尝试向 Apple 下载。版本不可用时会明确报错。测试结束时会核对实际的模拟器系统版本。工作流使用合成视频、图片和声音，生成测试报告、模拟器截图及 `YingXia-unsigned.ipa`。该 IPA 未经签名，不能直接安装。工程不含任何开发者证书和描述文件。
 
+验收脚本会按源码逐项核对测试记录。仅当模拟器不支持 HEIC 编码时，允许跳过对应的设备能力测试。选择 27.4 时优先寻找匹配的 Xcode，包括预装的测试版。若 Apple 未向当前 Xcode 提供对应的 [模拟器运行时](https://developer.apple.com/documentation/xcode/downloading-and-installing-additional-xcode-components)，该版本仍待验证。
+
 只有 GitHub 托管运行器的临时模拟器测试包会请求读取测试相册。界面测试处理系统授权弹窗，用合成素材生成实况并保存，检查相册只新增一个项目，确认照片和配对视频都在，再通过 PhotoKit 读回实况。正式包的验证会拒绝额外的相册读取权限。其他界面测试会逐个打开工具，检查文件与相册入口，并切换实况导入模式。
 
 ## 使用边界

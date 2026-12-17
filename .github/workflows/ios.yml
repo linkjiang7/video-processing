@@ -43,12 +43,19 @@ jobs:
             27.2|27.3|27.4) ;;
             *) echo 'Invalid simulator version' >&2; exit 1 ;;
           esac
-          for version in "$TARGET_IOS" 27.3 27.2; do
-            path="/Applications/Xcode_${version}.app/Contents/Developer"
-            if test -d "$path"; then
-              echo "DEVELOPER_DIR=$path" >> "$GITHUB_ENV"
-              break
+          candidates=("/Applications/Xcode_${TARGET_IOS}.app")
+          if [[ "$TARGET_IOS" == 27.4 ]]; then
+            candidates+=(/Applications/Xcode_27.4*beta*.app /Applications/Xcode-beta.app)
+          fi
+          for app in "${candidates[@]}" /Applications/Xcode_27.3.app /Applications/Xcode_27.2.app; do
+            path="$app/Contents/Developer"
+            test -d "$path" || continue
+            if [[ "$app" == *beta* ]]; then
+              version="$(DEVELOPER_DIR="$path" xcodebuild -version | head -n 1)"
+              [[ "$version" == "Xcode $TARGET_IOS" || "$version" == "Xcode $TARGET_IOS."* ]] || continue
             fi
+            echo "DEVELOPER_DIR=$path" >> "$GITHUB_ENV"
+            break
           done
           echo "YINGXIA_RUNTIME=$TARGET_IOS" >> "$GITHUB_ENV"
       - name: 验证旧版本 iOS 兼容性

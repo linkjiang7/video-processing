@@ -24,6 +24,22 @@ def find_runtime(data, target):
     return max(candidates)[1] if candidates else None
 
 
+def install(target):
+    # An Apple silicon runner can use either variant. Only fall back when
+    # Xcode actually reports a missing variant, not on a failed installation.
+    for variant in ('arm64', 'universal'):
+        print(f'Fetching iOS {target} ({variant}) from Apple through Xcode', flush=True)
+        result = subprocess.run(['xcodebuild', '-downloadPlatform', 'iOS', '-buildVersion', target,
+                                 '-architectureVariant', variant], stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, text=True, errors='replace')
+        print(result.stdout[-2200:], flush=True)
+        if not result.returncode:
+            return
+        if variant == 'arm64' and 'not available for download' in result.stdout.lower():
+            continue
+        raise SystemExit(f'Xcode could not install the iOS {target} runtime (exit {result.returncode}).')
+
+
 def prepare():
     if os.environ.get('RUNNER_ENVIRONMENT') != 'github-hosted' or os.environ.get('GITHUB_ACTIONS') != 'true':
         raise SystemExit('此脚本仅在临时 GitHub 运行器上准备模拟器。')
@@ -36,13 +52,7 @@ def prepare():
     identifier = find_runtime(data, target)
     if not identifier:
         # The SDK can be installed without a runtime. Ask Xcode for this OS only.
-        print(f'Fetching iOS {target} from Apple through Xcode', flush=True)
-        result = subprocess.run(['xcodebuild', '-downloadPlatform', 'iOS', '-buildVersion', target,
-                                 '-architectureVariant', 'arm64'], stdout=subprocess.PIPE,
-                                stderr=subprocess.STDOUT, text=True, errors='replace')
-        print(result.stdout[-2200:], flush=True)
-        if result.returncode:
-            raise SystemExit(f'Xcode could not install the iOS {target} runtime (exit {result.returncode}).')
+        install(target)
         for _ in range(30):
             data = inventory()
             identifier = find_runtime(data, target)

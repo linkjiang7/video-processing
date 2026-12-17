@@ -80,7 +80,7 @@ test -d "$work/Tests.xcresult"
 xcrun xcresulttool get test-results summary --path "$work/Tests.xcresult" > "$artifacts/Tests.json"
 xcrun xcresulttool export attachments --path "$work/Tests.xcresult" --output-path "$work/Attachments"
 python3 - "$artifacts" "$work/Attachments" <<'PY'
-import json, os, shutil, sys
+import json, os, re, shutil, sys
 from pathlib import Path
 dest, source = map(Path, sys.argv[1:])
 s = json.loads((dest/'Tests.json').read_text())
@@ -102,14 +102,23 @@ for entry in attachments(manifest):
         shutil.copyfile(path, dest/(tag.replace('YingXia','')+'.png'))
         print('Screenshot', name, path.stat().st_size)
         images.add(tag)
-if os.getenv('RUNNER_ENVIRONMENT') == 'github-hosted':
-    assert 'testSavingCreatesOnePlayableLivePhotoInDisposableSimulator' in (dest/'Tests.log').read_text()
+log = (dest/'Tests.log').read_text()
+expected = {name for path in Path.cwd().glob('YingXia*Tests/*.swift')
+            for name in re.findall(r'(?m)^    func (test\w+)\(', path.read_text())}
+if not (os.getenv('GITHUB_ACTIONS') == 'true' and os.getenv('RUNNER_ENVIRONMENT') == 'github-hosted'):
+    expected.remove('testSavingCreatesOnePlayableLivePhotoInDisposableSimulator')
+missing = sorted(test for test in expected if test not in log)
+assert expected and not missing, ('Missing tests', missing)
+assert s['passedTests'] + s['skippedTests'] == len(expected), (s['passedTests'], s['skippedTests'], len(expected))
+assert not s.get('expectedFailures')
+if s['skippedTests']:
+    assert s['skippedTests'] == 1 and re.search('testHEICOnCapableDevices.*skipped', log, re.I)
 if os.getenv('YINGXIA_RUNTIME'):
     target = os.environ['YINGXIA_RUNTIME'].split('.')
     actual = s['devicesAndConfigurations'][0]['device']['osVersion']
     assert actual.split('.')[:len(target)] == target, (actual, target)
     print("Verified simulator OS", actual)
-assert s['result'] == 'Passed' and s['passedTests'] >= 27 and s['failedTests'] == 0, s.get('testFailures')
+assert s['result'] == 'Passed' and s['failedTests'] == 0, s.get('testFailures')
 assert {'YingXiaHome','YingXiaLivePhoto'} <= images, str(manifest)[:2000]
 PY
 test "$test_result" -eq 0
