@@ -66,7 +66,7 @@ enum VideoTranscoder {
                 didWork = true
             }
             if !finishedVideo && video.isReadyForMoreMediaData {
-                if let image = try frames.next() {
+                if let image = try frames.next(at: index) {
                     let pts = CMTime(value: index, timescale: plan.fps)
                     if pts < plan.duration {
                         guard pixels.append(image, withPresentationTime: pts) else {
@@ -77,7 +77,7 @@ enum VideoTranscoder {
                     }
                 } else {
                     guard index > 0, index >= frames.total - 1 else {
-                        throw MediaError("未能完整解码选中的片段，请重新选择视频。")
+                        throw MediaError("选中的片段只解码了 \(index) / \(frames.total) 帧，请重新选择视频。")
                     }
                     video.markAsFinished()
                     finishedVideo = true
@@ -157,14 +157,27 @@ enum VideoTranscoder {
         private let reverse: Bool
         private let fps: Int32
         private let timing: VideoTiming
+        private let rate: Double
+        private let sourceDuration: Double
         private var windowStart: Int64
         private var cache: [CVPixelBuffer] = []
         private var started = false
+
+        private struct Picture {
+            let buffer: CVPixelBuffer
+            let start: Double
+            let duration: Double
+        }
+        private var current: Picture?
+        private var following: Picture?
+        private var reachedEnd = false
 
         init(_ plan: VideoPlan) throws {
             fps = plan.fps
             reverse = plan.reverse
             timing = plan.timing
+            rate = plan.rate
+            sourceDuration = plan.sourceDuration.seconds
             total = plan.timing.total
             windowStart = reverse ? plan.timing.windowStart(endingAt: total) : 0
             reader = try AVAssetReader(asset: plan.composition)
@@ -173,14 +186,14 @@ enum VideoTranscoder {
                 videoSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange]
             )
             output.videoComposition = plan.videoComposition
-            output.alwaysCopiesSampleData = reverse
+            output.alwaysCopiesSampleData = reverse || rate != 1
             output.supportsRandomAccess = reverse
-            reader.timeRange = CMTimeRange(start: CMTime(value: windowStart, timescale: fps), end: plan.duration)
+            reader.timeRange = CMTimeRange(start: CMTime(value: windowStart, timescale: fps), end: plan.sourceDuration)
             guard reader.canAdd(output) else { throw MediaError("无法读取视频画面。") }
             reader.add(output)
         }
 
-        private func readFrame() throws -> CVPixelBuffer? {
+        private func readPicture() throws -> Picture? {
             try autoreleasepool {
                 guard let sample = output.copyNextSampleBuffer() else {
                     if reader.status == .failed || reader.status == .cancelled {
@@ -191,12 +204,40 @@ enum VideoTranscoder {
                 guard let image = CMSampleBufferGetImageBuffer(sample) else {
                     throw MediaError("无法读取视频帧。")
                 }
-                return image
+                let time = sample.presentationTimeStamp.seconds
+                guard time.isFinite else { throw MediaError("视频帧时间无效。") }
+                let length = sample.duration.seconds
+                return Picture(buffer: image, start: time,
+                               duration: length.isFinite && length > 0 ? length : 1 / Double(fps))
             }
         }
 
-        func next() throws -> CVPixelBuffer? {
-            guard reverse else { return try readFrame() }
+        // A scaled composition can deliver one buffer per source frame, even in slow motion.
+        // Keep just the two frames bracketing a target timestamp and reuse or skip as needed.
+        private func retimed(_ index: Int64) throws -> CVPixelBuffer? {
+            guard index < total else { return nil }
+            let target = timing.sourceTime(for: index, rate: rate)
+            while !reachedEnd {
+                try Task.checkCancellation()
+                if following == nil { following = try readPicture() }
+                guard let candidate = following else {
+                    reachedEnd = true
+                    break
+                }
+                if current != nil && candidate.start > target + 1.0 / 60_000 { break }
+                current = candidate
+                following = nil
+            }
+            guard let selected = current else { throw MediaError("变速片段没有可用画面。") }
+            if reachedEnd && selected.start + selected.duration + 1 / Double(fps) + 0.001 < sourceDuration {
+                throw MediaError("源视频在 \(clockString(selected.start)) 提前结束，无法完整变速。")
+            }
+            return selected.buffer
+        }
+
+        func next(at index: Int64) throws -> CVPixelBuffer? {
+            if rate != 1 { return try retimed(index) }
+            guard reverse else { return try readPicture()?.buffer }
             if let frame = cache.popLast() { return frame }
             if started {
                 guard windowStart > 0 else {
@@ -209,7 +250,7 @@ enum VideoTranscoder {
                 output.reset(forReadingTimeRanges: [NSValue(timeRange: range)])
             }
             started = true
-            while let frame = try readFrame() {
+            while let frame = try readPicture()?.buffer {
                 try Task.checkCancellation()
                 guard cache.count < timing.capacity + 1 else { throw MediaError("倒放片段的帧数异常。") }
                 cache.append(frame)

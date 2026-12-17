@@ -87,7 +87,7 @@ def attachments(node):
 images = set()
 for entry in attachments(manifest):
     name = entry.get('suggestedHumanReadableName', '')
-    for tag in ('YingXiaHome', 'YingXiaLivePhoto', 'PhotoFailure'):
+    for tag in ('YingXiaHome', 'YingXiaLivePhoto', 'PhotoFailure', 'NavigationFailure'):
         if tag not in name: continue
         path = source/entry['exportedFileName']
         assert path.parent == source and path.read_bytes().startswith(b'\x89PNG\r\n\x1a\n')

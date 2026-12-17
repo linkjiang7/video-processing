@@ -107,6 +107,8 @@ struct VideoPlan {
     let videoTrack: AVMutableCompositionTrack
     let audioTrack: AVMutableCompositionTrack?
     let videoComposition: AVMutableVideoComposition
+    let sourceDuration: CMTime
+    let rate: Double
     let duration: CMTime
     let timing: VideoTiming
     var fps: Int32 { timing.fps }
@@ -139,12 +141,17 @@ struct VideoPlan {
                 guard let track = timeline.addMutableTrack(
                     withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid
                 ) else { throw MediaError("无法创建音频轨道。") }
-                try track.insertTimeRange(range, of: audio, at: range.start - selection.start)
+                let offset = range.start - selection.start
+                try track.insertTimeRange(range, of: audio, at: offset)
+                if rate != 1 {
+                    // Keep any leading silence in sync. AVAssetReaderAudioMixOutput renders
+                    // the scaled track with the selected pitch algorithm.
+                    let audioEnd = offset + range.duration
+                    let scaled = CMTime(seconds: audioEnd.seconds / rate, preferredTimescale: 60_000)
+                    track.scaleTimeRange(CMTimeRange(start: .zero, duration: audioEnd), toDuration: scaled)
+                }
                 sound = track
             }
-        }
-        if rate != 1 {
-            timeline.scaleTimeRange(CMTimeRange(start: .zero, duration: clip.duration), toDuration: renderTime)
         }
 
         let size = try await source.load(.naturalSize)
@@ -158,7 +165,8 @@ struct VideoPlan {
         let layer = AVMutableVideoCompositionLayerInstruction(assetTrack: video)
         layer.setTransform(layout.transform, at: .zero)
         let instruction = AVMutableVideoCompositionInstruction()
-        instruction.timeRange = CMTimeRange(start: .zero, duration: renderTime)
+        // Read the original picture timeline. Resample at output ticks in FrameStream.
+        instruction.timeRange = CMTimeRange(start: .zero, duration: clip.duration)
         instruction.layerInstructions = [layer]
         let renderer = AVMutableVideoComposition()
         renderer.instructions = [instruction]
@@ -173,6 +181,8 @@ struct VideoPlan {
         self.videoTrack = video
         self.audioTrack = sound
         self.videoComposition = renderer
+        self.sourceDuration = clip.duration
+        self.rate = rate
         self.duration = renderTime
         self.timing = timing
         self.reverse = job.tool == .reverse

@@ -9,6 +9,25 @@ final class NavigationTests: XCTestCase {
         add(image)
     }
 
+    /// A card can be hittable while only a few pixels lie above the search bar.
+    /// Reveal its center inside the scroll view before testing the actual tap.
+    @MainActor
+    private func reveal(_ card: XCUIElement, in app: XCUIApplication) -> Bool {
+        let screen = app.frame
+        let top = screen.minY + 110
+        let bottom = screen.maxY - 120
+        for _ in 0..<7 {
+            let exists = card.exists
+            let y = exists ? card.frame.midY : screen.maxY
+            if exists && (top...bottom).contains(y) && card.isHittable { return true }
+            let down = exists && y < top
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.51, dy: down ? 0.31 : 0.67))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.51, dy: down ? 0.67 : 0.31))
+            start.press(forDuration: 0.06, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.15)
+        }
+        return card.exists && card.isHittable
+    }
+
     #if YINGXIA_CI_PHOTOS && targetEnvironment(simulator)
     @MainActor
     func testSavingCreatesOnePlayableLivePhotoInDisposableSimulator() throws {
@@ -59,16 +78,19 @@ final class NavigationTests: XCTestCase {
         XCTAssertTrue(home.waitForExistence(timeout: 30))
         for title in titles {
             let card = all.matching(identifier: "tool." + title).firstMatch
-            for _ in 0..<4 {
-                if card.exists && card.isHittable { break }
-                app.swipeUp(velocity: .slow)
+            guard reveal(card, in: app) else {
+                capture("NavigationFailure")
+                return XCTFail("无法显示 \(title) \(app.debugDescription)")
             }
-            XCTAssertTrue(card.exists && card.isHittable, "无法打开 \(title)")
             if title == name { capture("YingXiaHome") }
             card.tap()
             let files = all.matching(identifier: "pick.files").firstMatch
             let photos = all.matching(identifier: "pick.photos").firstMatch
-            XCTAssertTrue(files.waitForExistence(timeout: 8), "缺少文件导入入口 \(title)")
+            guard files.waitForExistence(timeout: 15) else {
+                capture("NavigationFailure")
+                return XCTFail("缺少文件导入入口 \(title) \(app.debugDescription)")
+            }
+            XCTAssertTrue(app.navigationBars[title].exists, "跳转页面与所选工具不一致 \(title)")
             if title.hasPrefix("音频") {
                 XCTAssertFalse(photos.exists)
             } else {
@@ -85,7 +107,7 @@ final class NavigationTests: XCTestCase {
                 XCTAssertTrue(photos.waitForExistence(timeout: 5))
                 capture("YingXiaLivePhoto")
             }
-            app.navigationBars.firstMatch.buttons.firstMatch.tap()
+            app.navigationBars[title].buttons.firstMatch.tap()
             XCTAssertTrue(home.waitForExistence(timeout: 8))
         }
         home.tap()

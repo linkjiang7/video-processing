@@ -100,7 +100,7 @@ final class VideoTests: XCTestCase {
 
     func testSpeedKeepsAudioAndChangesDuration() async throws {
         let input = try await VideoFixture.make(in: makeFolder(), sound: true)
-        for rate in [0.5, 2.0] {
+        for rate in [0.5, 2.0, 0.25, 0.75, 1, 1.25, 1.5, 3, 4] {
             let files = try await encode(.speed, input: input) {
                 $0.rate = rate
                 $0.keepPitch = rate > 1
@@ -112,8 +112,33 @@ final class VideoTests: XCTestCase {
             let tracks = try await movie.loadTracks(withMediaType: .audio)
             let track = try XCTUnwrap(tracks.first)
             let audioRange = try await track.load(.timeRange)
-            XCTAssertEqual(duration.seconds, 2 / rate, accuracy: 0.035)
-            XCTAssertEqual(audioRange.duration.seconds, 2 / rate, accuracy: 0.08)
+            XCTAssertEqual(duration.seconds, 2 / rate, accuracy: 0.035, "\(rate)x video")
+            XCTAssertEqual(audioRange.duration.seconds, 2 / rate, accuracy: 0.08, "\(rate)x audio")
+            let early = try await image(files[0], at: 0.5 / rate)
+            let late = try await image(files[0], at: 1.5 / rate)
+            try checkColor(early, channel: 0)
+            try checkColor(late, channel: 2)
+        }
+    }
+
+    func testRetimesOnlyTheRequestedRangeWhenMuted() async throws {
+        let input = try await VideoFixture.make(in: makeFolder(), sound: true)
+        for rate in [0.5, 2.0] {
+            let files = try await encode(.speed, input: input) {
+                $0.start = 0.5
+                $0.end = 1.5
+                $0.rate = rate
+                $0.mute = true
+            }
+            let movie = AVURLAsset(url: files[0])
+            let duration = try await movie.load(.duration)
+            XCTAssertEqual(duration.seconds, 1 / rate, accuracy: 0.035)
+            let audio = try await movie.loadTracks(withMediaType: .audio)
+            XCTAssertTrue(audio.isEmpty)
+            let early = try await image(files[0], at: 0.25 / rate)
+            let late = try await image(files[0], at: 0.75 / rate)
+            try checkColor(early, channel: 0)
+            try checkColor(late, channel: 2)
         }
     }
 

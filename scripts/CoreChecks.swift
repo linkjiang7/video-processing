@@ -43,6 +43,20 @@ enum CoreChecks {
                 }
             }
         }
+        for rate in [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4] {
+            for nominal: Double in [24, 25, 30, 60] {
+                for sourceLength in [0.1, 1.001, 2, 4.93, 87.4, 3600.123] {
+                    let sequence = try VideoTiming(duration: sourceLength / rate, nominal: nominal,
+                                                   live: false, size: dimensions[1])
+                    let first = sequence.sourceTime(for: 0, rate: rate)
+                    let last = sequence.sourceTime(for: sequence.total - 1, rate: rate)
+                    let after = sequence.sourceTime(for: sequence.total, rate: rate)
+                    precondition(first == 0 && last < sourceLength && after + 1e-7 >= sourceLength)
+                    precondition(abs((after - last) - rate / nominal) < 1e-9)
+                    cases += 1
+                }
+            }
+        }
         for tick in 50...300 {
             let length = Double(tick) / 100
             let live = try VideoTiming(duration: length, nominal: 24, live: true, size: dimensions[1])

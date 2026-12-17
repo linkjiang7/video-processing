@@ -25,6 +25,12 @@ struct VideoTiming {
         max(0, end - capacity)
     }
 
+    // Always derive the source timestamp from the output index, never from the
+    // previous frame. A fractional playback rate must not accumulate drift.
+    func sourceTime(for index: Int64, rate: Double) -> Double {
+        Double(index) * rate / Double(fps)
+    }
+
     func coverFrame(relative seconds: Double) -> Int64 {
         // The marker lasts one complete frame and must end inside the MOV.
         let last = max(0, floor(duration * Double(fps) + 0.0000001) - 1)
