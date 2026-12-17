@@ -7,23 +7,30 @@ mkdir -p "$artifacts"
 project=(-project YingXia.xcodeproj -scheme YingXia -derivedDataPath "$work/DerivedData")
 xcodebuild -version
 xcodebuild -list -project YingXia.xcodeproj
-xcrun simctl list devices available --json > "$work/devices.json"
+xcrun simctl list --json > "$work/devices.json"
 device="$(python3 - "$work/devices.json" <<'PY'
-import json, os, sys
-devices = json.load(open(sys.argv[1]))['devices']
+import json, os, re, sys
+inventory = json.load(open(sys.argv[1]))
+versions = {item['identifier']: item.get('version', '') for item in inventory.get('runtimes', [])}
 phones = []
-for runtime, items in devices.items():
+for runtime, items in inventory['devices'].items():
     if '.iOS-' not in runtime: continue
-    version = tuple(map(int, runtime.split('.iOS-')[1].split('-')))
+    # Xcode 27 has hardware-specific runtimes such as iOS-27-2-iPhone19-4.
+    # Only the OS version is numeric. Prefer a standard phone runtime if both exist.
+    suffix = runtime.split('.iOS-', 1)[1]
+    match = re.match(r'^\d+(?:\.\d+){0,2}', versions.get(runtime) or suffix.replace('-', '.'))
+    if not match: continue
+    version = tuple(map(int, match.group().split('.')))
     if os.getenv('YINGXIA_RUNTIME') and version[0] != int(os.environ['YINGXIA_RUNTIME']): continue
+    standard = bool(re.fullmatch(r'\d+(?:-\d+){0,2}', suffix))
     for device in items:
         if version >= (17,) and device['name'].startswith('iPhone') and device.get('isAvailable'):
             # Prefer a standard-width iPhone over a model that may be absent on older runtimes.
             preferred = device['name'] in ('iPhone 16', 'iPhone 17', 'iPhone 18 Pro')
-            phones.append((version, preferred, device['name'], device['udid']))
+            phones.append((version, standard, preferred, device['name'], device['udid']))
 if not phones:
     sys.exit('需要至少一个装有 iOS 17 或更新系统的 iPhone 模拟器。')
-version, _, model, identifier = max(phones)
+version, _, _, model, identifier = max(phones)
 print(f"Selected {model} running iOS {'.'.join(map(str,version))}", file=sys.stderr)
 print(identifier)
 PY
