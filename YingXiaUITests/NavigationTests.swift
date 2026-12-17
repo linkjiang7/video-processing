@@ -92,7 +92,13 @@ final class NavigationTests: XCTestCase {
             let tab = app.segmentedControls.firstMatch.buttons[category]
             XCTAssertTrue(tab.waitForExistence(timeout: 10))
             tab.tap()
-            XCTAssertFalse(app.buttons["tool.图片格式转换"].exists)
+            // On a cold simulator a tap can return before SwiftUI has replaced the grid.
+            let previous = app.buttons["tool.图片格式转换"]
+            let removed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == NO"), object: previous)
+            guard XCTWaiter.wait(for: [removed], timeout: 20) == .completed else {
+                capture("NavigationFailure")
+                return XCTFail("切换到\(category)后仍显示图片工具")
+            }
         }
         for title in titles {
             let card = all.matching(identifier: "tool." + title).firstMatch

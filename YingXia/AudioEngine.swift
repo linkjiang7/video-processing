@@ -11,10 +11,17 @@ enum AudioEngine {
         try await render(job, reverse: true, progress: progress)
     }
 
-    private static func render(_ job: Job, reverse: Bool, progress: ProgressReport) async throws -> URL {
+    /// Private input for the video retimer. A short silent post-roll lets the
+    /// pitch shifter finish processing the selected samples on older systems.
+    static func speedSource(_ job: Job, progress: @escaping ProgressReport) async throws -> URL {
+        try await render(job, reverse: false, postroll: true, progress: progress)
+    }
+
+    private static func render(_ job: Job, reverse: Bool, postroll: Bool = false,
+                               progress: ProgressReport) async throws -> URL {
         try Task.checkCancellation()
         let options = job.options
-        let ext = reverse ? "wav" : options.audioFormat.lowercased()
+        let ext = postroll ? "caf" : (reverse ? "wav" : options.audioFormat.lowercased())
         guard ["m4a", "wav", "caf", "aiff"].contains(ext) else { throw MediaError("不支持该音频输出格式") }
         guard let source = job.inputs.first else { throw MediaError("请先选择文件") }
         let asset = AVURLAsset(url: source, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
@@ -29,6 +36,7 @@ enum AudioEngine {
 
         let clip = try Clip(options: options, duration: duration, stream: stream,
                             ext: ext, fade: job.tool == .trim && !reverse)
+        let extraFrames = postroll ? clip.rate / 2 : 0
         let destination = job.output(ext)
         let temporary = job.folder.appendingPathComponent(UUID().uuidString + "." + ext)
         let scratch = job.folder.appendingPathComponent(UUID().uuidString + ".pcm")
@@ -55,13 +63,16 @@ enum AudioEngine {
                 try clip.decode(reader: reader, track: track, output: output, scratch: nil) {
                     progress(0.99 * $0)
                 }
+                if extraFrames > 0 {
+                    try clip.writeSilence(extraFrames, to: output)
+                }
             }
         }
         try Task.checkCancellation()
         try autoreleasepool {
             let result = try AVAudioFile(forReading: temporary)
             let tolerance = ext == "m4a" ? 4096 : 0
-            guard result.length > 0, abs(Int(result.length) - clip.count) <= tolerance else {
+            guard result.length > 0, abs(Int(result.length) - clip.count - extraFrames) <= tolerance else {
                 throw MediaError("音频写入不完整，请检查可用空间")
             }
         }
@@ -202,6 +213,22 @@ enum AudioEngine {
             guard reader.status == .completed else { throw reader.error ?? MediaError("音频未能完整解码") }
             guard hasAudio || scratch != nil else { throw MediaError("所选时间内没有可提取的声音") }
             try write(until: count)
+        }
+
+        func writeSilence(_ frames: Int, to file: AVAudioFile) throws {
+            guard let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: blockSize),
+                  buffer.stride == channels, let samples = buffer.floatChannelData?.pointee else {
+                throw MediaError("无法分配音频缓冲区")
+            }
+            samples.update(repeating: 0, count: Int(blockSize) * channels)
+            var remaining = frames
+            while remaining > 0 {
+                try Task.checkCancellation()
+                let n = min(remaining, Int(blockSize))
+                buffer.frameLength = AVAudioFrameCount(n)
+                try file.write(from: buffer)
+                remaining -= n
+            }
         }
 
         func fade(_ samples: UnsafeMutablePointer<Float>, startIndex: Int, frames: Int) {

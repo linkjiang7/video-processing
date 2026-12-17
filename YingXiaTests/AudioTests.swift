@@ -111,6 +111,30 @@ final class AudioTests: XCTestCase {
         XCTAssertEqual(Set(files), Set([input.lastPathComponent, result.lastPathComponent]))
     }
 
+    func testSpeedSourceKeepsSelectedSamplesAndIsolatesPostroll() async throws {
+        for channels in [1, 2] {
+            let folder = try makeFolder()
+            let input = try makeAudio(in: folder, channels: channels)
+            var options = Settings(tool: .speed, duration: 2)
+            options.start = 0.25
+            options.end = 1.25
+            let job = Job(tool: .speed, inputs: [input], folder: folder, options: options)
+            let staged = try await AudioEngine.speedSource(job) { _ in }
+            let original = try decode(input)
+            let result = try decode(staged)
+            XCTAssertEqual(result.count, channels)
+            for (channel, data) in result.enumerated() {
+                guard data.count == 72_000, channel < original.count else {
+                    return XCTFail("变速音轨的片段或内部缓冲区长度不正确")
+                }
+                for i in [0, 8191, 8192, 47_999] {
+                    XCTAssertEqual(data[i], original[channel][12_000 + i], accuracy: 0.0002)
+                }
+                XCTAssertTrue(data[48_000...].allSatisfy { $0 == 0 })
+            }
+        }
+    }
+
     func testReverseMonoAtBlockBoundaries() async throws {
         for frames in [8191, 8192, 8193] {
             let folder = try makeFolder()

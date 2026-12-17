@@ -62,10 +62,8 @@ enum VideoEngine {
                     var cut = options
                     cut.start = clip.start.seconds
                     cut.end = clip.end.seconds
-                    cut.audioFormat = "caf"
                     let audioJob = Job(tool: .speed, inputs: job.inputs, folder: staging, options: cut)
-                    let files = try await AudioEngine.run(audioJob) { progress(0.14 * $0) }
-                    guard let file = files.first else { throw MediaError("变速音轨解码失败。") }
+                    let file = try await AudioEngine.speedSource(audioJob) { progress(0.14 * $0) }
                     let decoded = AVURLAsset(url: file, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
                     stagedAudio = decoded
                     audio = try await decoded.loadTracks(withMediaType: .audio).first
@@ -148,18 +146,20 @@ struct VideoPlan {
 
         var sound: AVMutableCompositionTrack?
         if let audio {
+            let available = try await audio.load(.timeRange)
             // The reversed WAV covers the entire selection, including gaps in the original audio.
             let selection: CMTimeRange
             if job.tool == .reverse {
                 selection = CMTimeRange(start: CMTime(seconds: options.end, preferredTimescale: 60_000) - clip.end,
                                         duration: clip.duration)
             } else if rate != 1 {
-                // The CAF begins at the trim point and already includes any gap before the audio.
-                selection = CMTimeRange(start: .zero, duration: clip.duration)
+                // The CAF starts at the trim point. Include its post-roll here;
+                // AudioStream cuts the mixed PCM at the exact output duration.
+                selection = available
             } else {
                 selection = clip
             }
-            let range = selection.intersection(try await audio.load(.timeRange))
+            let range = selection.intersection(available)
             if range.duration.isNumeric && range.duration > .zero {
                 guard let track = timeline.addMutableTrack(
                     withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid

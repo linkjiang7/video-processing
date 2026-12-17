@@ -111,10 +111,14 @@ enum VideoTranscoder {
         let reader: AVAssetReader
         let output: AVAssetReaderAudioMixOutput
         let input: AVAssetWriterInput
+        private let cutAt: CMTime?
 
         init(_ plan: VideoPlan, track: AVAssetTrack, writer: AVAssetWriter) throws {
             reader = try AVAssetReader(asset: plan.composition)
-            reader.timeRange = CMTimeRange(start: .zero, duration: plan.duration)
+            cutAt = plan.rate == 1 ? nil : plan.duration
+            if plan.rate == 1 {
+                reader.timeRange = CMTimeRange(start: .zero, duration: plan.duration)
+            }
             output = AVAssetReaderAudioMixOutput(audioTracks: [track], audioSettings: [
                 AVFormatIDKey: kAudioFormatLinearPCM, AVNumberOfChannelsKey: 2, AVSampleRateKey: 48_000,
                 AVLinearPCMBitDepthKey: 16, AVLinearPCMIsBigEndianKey: false,
@@ -139,8 +143,33 @@ enum VideoTranscoder {
                     guard reader.status == .completed else {
                         throw reader.error ?? MediaError("读取音轨失败。")
                     }
+                    guard cutAt == nil else { throw MediaError("变速音轨提前结束，请重试。") }
                     input.markAsFinished()
                     return true
+                }
+                if let cutAt {
+                    // Read across the end of the selection to flush the time-pitch
+                    // processor. Only publish PCM samples on the movie's timeline.
+                    let pts = sample.presentationTimeStamp
+                    guard pts.isNumeric, let format = sample.formatDescription,
+                          let pcm = CMAudioFormatDescriptionGetStreamBasicDescription(format),
+                          pcm.pointee.mSampleRate == 48_000 else {
+                        throw MediaError("变速音轨的时间或采样率异常。")
+                    }
+                    let remaining = (cutAt - pts).convertScale(48_000, method: .roundHalfAwayFromZero).value
+                    if remaining <= Int64(sample.numSamples) {
+                        if remaining > 0 {
+                            var last: CMSampleBuffer?
+                            let status = CMSampleBufferCopySampleBufferForRange(
+                                allocator: kCFAllocatorDefault, sampleBuffer: sample,
+                                sampleRange: CFRange(location: 0, length: Int(remaining)), sampleBufferOut: &last)
+                            guard status == noErr, let last, input.append(last) else {
+                                throw writer.error ?? MediaError("无法写入音轨的末尾。")
+                            }
+                        }
+                        input.markAsFinished()
+                        return true
+                    }
                 }
                 guard input.append(sample) else { throw writer.error ?? MediaError("写入音轨失败。") }
                 return false
