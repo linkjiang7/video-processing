@@ -64,6 +64,21 @@ final class NavigationTests: XCTestCase {
 
     @MainActor
     func testToolboxNavigationAndLiveImportMode() throws {
+        verifyTools(["视频转实况", "图片格式转换", "图片压缩", "清除 EXIF", "长图拼接"])
+    }
+
+    @MainActor
+    func testVideoToolNavigation() throws {
+        verifyTools(["视频倒放", "视频转 GIF", "提取音频", "镜像与旋转", "视频变速", "视频压缩"], category: "视频")
+    }
+
+    @MainActor
+    func testAudioToolNavigation() throws {
+        verifyTools(["音频格式转换", "音频裁剪"], category: "音频")
+    }
+
+    @MainActor
+    private func verifyTools(_ titles: [String], category: String? = nil) {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
@@ -71,11 +86,14 @@ final class NavigationTests: XCTestCase {
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 60))
         let all = app.descendants(matching: .any)
         let name = "视频转实况"
-        let titles = [name, "图片格式转换", "图片压缩", "清除 EXIF", "长图拼接",
-                      "视频倒放", "视频转 GIF", "提取音频", "镜像与旋转",
-                      "视频变速", "视频压缩", "音频格式转换", "音频裁剪"]
         let home = all.matching(identifier: "history").firstMatch
         XCTAssertTrue(home.waitForExistence(timeout: 30))
+        if let category {
+            let tab = app.segmentedControls.firstMatch.buttons[category]
+            XCTAssertTrue(tab.waitForExistence(timeout: 10))
+            tab.tap()
+            XCTAssertFalse(app.buttons["tool.图片格式转换"].exists)
+        }
         for title in titles {
             let card = all.matching(identifier: "tool." + title).firstMatch
             guard reveal(card, in: app) else {
@@ -84,8 +102,8 @@ final class NavigationTests: XCTestCase {
             }
             if title == name { capture("YingXiaHome") }
             card.tap()
-            let files = all.matching(identifier: "pick.files").firstMatch
-            let photos = all.matching(identifier: "pick.photos").firstMatch
+            let files = app.buttons.matching(identifier: "pick.files").firstMatch
+            let photos = app.buttons.matching(identifier: "pick.photos").firstMatch
             guard files.waitForExistence(timeout: 15) else {
                 capture("NavigationFailure")
                 return XCTFail("缺少文件导入入口 \(title) \(app.debugDescription)")
@@ -110,7 +128,9 @@ final class NavigationTests: XCTestCase {
             app.navigationBars[title].buttons.firstMatch.tap()
             XCTAssertTrue(home.waitForExistence(timeout: 8))
         }
-        home.tap()
-        XCTAssertTrue(app.staticTexts["暂无导出"].waitForExistence(timeout: 8))
+        if category == nil {
+            home.tap()
+            XCTAssertTrue(app.staticTexts["暂无导出"].waitForExistence(timeout: 8))
+        }
     }
 }

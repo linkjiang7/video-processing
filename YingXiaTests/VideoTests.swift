@@ -98,8 +98,48 @@ final class VideoTests: XCTestCase {
         }
     }
 
+    // Measure the actual decoded samples. A track filled with silence can still
+    // have the correct reported duration, and playback-rate and pitch are independent.
+    private func checkTone(_ movie: URL, duration: Double, rate: Double, keepPitch: Bool,
+                           file: StaticString = #filePath, line: UInt = #line) async throws {
+        var settings = Settings(tool: .extract, duration: duration)
+        settings.audioFormat = "wav"
+        let job = Job(tool: .extract, inputs: [movie], folder: try makeFolder(), options: settings)
+        let result = try await AudioEngine.run(job) { _ in }
+        let audio = try AVAudioFile(forReading: XCTUnwrap(result.first))
+        let hz = audio.processingFormat.sampleRate
+        XCTAssertGreaterThan(hz, 0)
+        let frames = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: audio.processingFormat,
+                                                  frameCapacity: AVAudioFrameCount(audio.length)))
+        try audio.read(into: frames)
+        let pcm = try XCTUnwrap(frames.floatChannelData).pointee
+        let n = Int(frames.frameLength)
+        let tail = Int(0.075 * hz)
+        guard n > 4 * tail else { return XCTFail("测试音轨被截断", file: file, line: line) }
+        let desc = "\(rate)x keepPitch=\(keepPitch)"
+        for (center, tone) in [(n / 4, 440.0), (3 * n / 4, 880.0)] {
+            let half = min(n / 10, Int(0.10 * hz))
+            var rising = 0
+            var below = false
+            for frame in (center - half)..<(center + half) {
+                if pcm[frame] < -0.04 { below = true }
+                if below && pcm[frame] > 0.04 { rising += 1; below = false }
+            }
+            let measured = Double(rising) * hz / Double(2 * half)
+            let target = tone * (keepPitch ? 1 : rate)
+            XCTAssertEqual(measured, target, accuracy: max(10, target * 0.05),
+                           "\(desc) \(tone) Hz", file: file, line: line)
+        }
+        let peak = ((n - tail)..<n).reduce(Float(0)) { max($0, abs(pcm[$1])) }
+        XCTAssertGreaterThan(peak, 0.035, "\(desc) 片尾不应静音", file: file, line: line)
+    }
+
     func testSpeedKeepsAudioAndChangesDuration() async throws {
         let input = try await VideoFixture.make(in: makeFolder(), sound: true)
+        let source = try await AVURLAsset(url: input).loadTracks(withMediaType: .audio)
+        let original = try await XCTUnwrap(source.first).load(.timeRange)
+        print("Source audio", original.start.seconds, original.duration.seconds)
+        try await checkTone(input, duration: 2, rate: 1, keepPitch: true)
         for rate in [0.5, 2.0, 0.25, 0.75, 1, 1.25, 1.5, 3, 4] {
             let files = try await encode(.speed, input: input) {
                 $0.rate = rate
@@ -112,12 +152,31 @@ final class VideoTests: XCTestCase {
             let tracks = try await movie.loadTracks(withMediaType: .audio)
             let track = try XCTUnwrap(tracks.first)
             let audioRange = try await track.load(.timeRange)
+            print("Speed audio", rate, audioRange.start.seconds, audioRange.duration.seconds)
             XCTAssertEqual(duration.seconds, 2 / rate, accuracy: 0.035, "\(rate)x video")
             XCTAssertEqual(audioRange.duration.seconds, 2 / rate, accuracy: 0.08, "\(rate)x audio")
+            try await checkTone(files[0], duration: 2 / rate, rate: rate, keepPitch: rate > 1)
             let early = try await image(files[0], at: 0.5 / rate)
             let late = try await image(files[0], at: 1.5 / rate)
             try checkColor(early, channel: 0)
             try checkColor(late, channel: 2)
+        }
+    }
+
+    func testSpeedKeepsPitchAndTrimPointOnSoundtrack() async throws {
+        let input = try await VideoFixture.make(in: makeFolder(), sound: true)
+        for rate in [0.5, 2.0] {
+            let files = try await encode(.speed, input: input) {
+                $0.rate = rate
+                $0.start = 0.5
+                $0.end = 1.5
+                $0.keepPitch = rate < 1
+            }
+            let tracks = try await AVURLAsset(url: files[0]).loadTracks(withMediaType: .audio)
+            let span = try await XCTUnwrap(tracks.first).load(.timeRange)
+            XCTAssertEqual(span.start.seconds, 0, accuracy: 0.025)
+            XCTAssertEqual(span.duration.seconds, 1 / rate, accuracy: 0.04)
+            try await checkTone(files[0], duration: 1 / rate, rate: rate, keepPitch: rate < 1)
         }
     }
 

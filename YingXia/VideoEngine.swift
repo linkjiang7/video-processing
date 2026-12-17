@@ -45,23 +45,40 @@ enum VideoEngine {
         let jpeg = staging.appendingPathComponent("render.jpg")
         var audio: AVAssetTrack?
         // Retain the temporary asset while the composition is reading its track.
-        var wav: AVURLAsset?
+        var stagedAudio: AVURLAsset?
         if !options.mute, let original = try await asset.loadTracks(withMediaType: .audio).first {
             if job.tool == .reverse {
                 let audioJob = Job(tool: job.tool, inputs: job.inputs, folder: staging, options: options)
                 let file = try await AudioEngine.reversedWAV(audioJob) { progress(0.14 * $0) }
                 let reversed = AVURLAsset(url: file)
-                wav = reversed
+                stagedAudio = reversed
                 audio = try await reversed.loadTracks(withMediaType: .audio).first
                 guard audio != nil else { throw MediaError("无法读取倒放音轨。") }
+            } else if job.tool == .speed && options.rate != 1 {
+                // Decode the exact selected interval before scaling. Stretching an AAC
+                // track directly can also stretch its priming offset and trim the tail.
+                let overlap = clip.intersection(try await original.load(.timeRange))
+                if overlap.duration.isNumeric && overlap.duration > .zero {
+                    var cut = options
+                    cut.start = clip.start.seconds
+                    cut.end = clip.end.seconds
+                    cut.audioFormat = "caf"
+                    let audioJob = Job(tool: .speed, inputs: job.inputs, folder: staging, options: cut)
+                    let files = try await AudioEngine.run(audioJob) { progress(0.14 * $0) }
+                    guard let file = files.first else { throw MediaError("变速音轨解码失败。") }
+                    let decoded = AVURLAsset(url: file, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+                    stagedAudio = decoded
+                    audio = try await decoded.loadTracks(withMediaType: .audio).first
+                    guard audio != nil else { throw MediaError("无法读取变速音轨。") }
+                }
             } else {
                 audio = original
             }
         }
-        defer { withExtendedLifetime((asset, wav)) {} }
+        defer { withExtendedLifetime((asset, stagedAudio)) {} }
 
         let plan = try await VideoPlan(job: job, source: source, audio: audio, clip: clip)
-        let initial = wav == nil ? 0.02 : 0.15
+        let initial = stagedAudio == nil ? 0.02 : 0.15
         progress(initial)
         let pair = live ? VideoLivePhoto(cover: options.cover - clip.start.seconds, timing: plan.timing) : nil
         var bitRate = plan.budget.bitRate
@@ -132,10 +149,16 @@ struct VideoPlan {
         var sound: AVMutableCompositionTrack?
         if let audio {
             // The reversed WAV covers the entire selection, including gaps in the original audio.
-            let selection = job.tool == .reverse
-                ? CMTimeRange(start: CMTime(seconds: options.end, preferredTimescale: 60_000) - clip.end,
-                              duration: clip.duration)
-                : clip
+            let selection: CMTimeRange
+            if job.tool == .reverse {
+                selection = CMTimeRange(start: CMTime(seconds: options.end, preferredTimescale: 60_000) - clip.end,
+                                        duration: clip.duration)
+            } else if rate != 1 {
+                // The CAF begins at the trim point and already includes any gap before the audio.
+                selection = CMTimeRange(start: .zero, duration: clip.duration)
+            } else {
+                selection = clip
+            }
             let range = selection.intersection(try await audio.load(.timeRange))
             if range.duration.isNumeric && range.duration > .zero {
                 guard let track = timeline.addMutableTrack(
