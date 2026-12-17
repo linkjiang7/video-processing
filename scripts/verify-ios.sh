@@ -12,6 +12,7 @@ device="$(python3 - "$work/devices.json" <<'PY'
 import json, os, re, sys
 inventory = json.load(open(sys.argv[1]))
 versions = {item['identifier']: item.get('version', '') for item in inventory.get('runtimes', [])}
+target = tuple(map(int, os.environ['YINGXIA_RUNTIME'].split('.'))) if os.getenv('YINGXIA_RUNTIME') else ()
 phones = []
 for runtime, items in inventory['devices'].items():
     if '.iOS-' not in runtime: continue
@@ -21,7 +22,7 @@ for runtime, items in inventory['devices'].items():
     match = re.match(r'^\d+(?:\.\d+){0,2}', versions.get(runtime) or suffix.replace('-', '.'))
     if not match: continue
     version = tuple(map(int, match.group().split('.')))
-    if os.getenv('YINGXIA_RUNTIME') and version[0] != int(os.environ['YINGXIA_RUNTIME']): continue
+    if version[:len(target)] != target: continue
     standard = bool(re.fullmatch(r'\d+(?:-\d+){0,2}', suffix))
     for device in items:
         if version >= (17,) and device['name'].startswith('iPhone') and device.get('isAvailable'):
@@ -29,7 +30,7 @@ for runtime, items in inventory['devices'].items():
             preferred = device['name'] in ('iPhone 16', 'iPhone 17', 'iPhone 18 Pro')
             phones.append((version, standard, preferred, device['name'], device['udid']))
 if not phones:
-    sys.exit('需要至少一个装有 iOS 17 或更新系统的 iPhone 模拟器。')
+    sys.exit('未找到指定的 iPhone 模拟器，请检查 Xcode 中已安装的 iOS 版本。')
 version, _, _, model, identifier = max(phones)
 print(f"Selected {model} running iOS {'.'.join(map(str,version))}", file=sys.stderr)
 print(identifier)
@@ -103,6 +104,11 @@ for entry in attachments(manifest):
         images.add(tag)
 if os.getenv('RUNNER_ENVIRONMENT') == 'github-hosted':
     assert 'testSavingCreatesOnePlayableLivePhotoInDisposableSimulator' in (dest/'Tests.log').read_text()
+if os.getenv('YINGXIA_RUNTIME'):
+    target = os.environ['YINGXIA_RUNTIME'].split('.')
+    actual = s['devicesAndConfigurations'][0]['device']['osVersion']
+    assert actual.split('.')[:len(target)] == target, (actual, target)
+    print("Verified simulator OS", actual)
 assert s['result'] == 'Passed' and s['passedTests'] >= 27 and s['failedTests'] == 0, s.get('testFailures')
 assert {'YingXiaHome','YingXiaLivePhoto'} <= images, str(manifest)[:2000]
 PY

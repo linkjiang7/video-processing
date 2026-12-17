@@ -12,6 +12,14 @@ on:
           - macos-26-intel
           - macos-15
           - macos-15-intel
+      ios:
+        type: choice
+        description: xcode-27 的模拟器系统版本
+        default: '27.3'
+        options:
+          - '27.3'
+          - '27.4'
+          - '27.2'
 
 permissions:
   contents: read
@@ -26,13 +34,23 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: 选择 Xcode 27 和 iOS 27 模拟器
+      - name: 选择 Xcode 27 和指定的 iOS 模拟器
         if: inputs.mac == 'xcode-27'
+        env:
+          TARGET_IOS: ${{ inputs.ios }}
         run: |
-          if test -d /Applications/Xcode_27.2.app; then
-            echo 'DEVELOPER_DIR=/Applications/Xcode_27.2.app/Contents/Developer' >> "$GITHUB_ENV"
-          fi
-          echo 'YINGXIA_RUNTIME=27' >> "$GITHUB_ENV"
+          case "$TARGET_IOS" in
+            27.2|27.3|27.4) ;;
+            *) echo 'Invalid simulator version' >&2; exit 1 ;;
+          esac
+          for version in "$TARGET_IOS" 27.3 27.2; do
+            path="/Applications/Xcode_${version}.app/Contents/Developer"
+            if test -d "$path"; then
+              echo "DEVELOPER_DIR=$path" >> "$GITHUB_ENV"
+              break
+            fi
+          done
+          echo "YINGXIA_RUNTIME=$TARGET_IOS" >> "$GITHUB_ENV"
       - name: 验证旧版本 iOS 兼容性
         if: inputs.mac == 'macos-15-intel'
         run: |
@@ -46,9 +64,13 @@ jobs:
           xcodebuild -version
           sdk="$(xcrun --sdk iphoneos --show-sdk-version)"
           echo "iOS SDK $sdk"
-          if [[ "${YINGXIA_RUNTIME:-}" == 27 && "$sdk" != 27.* ]]; then exit 1; fi
+          if [[ "${YINGXIA_RUNTIME:-}" == 27.* && "$sdk" != 27.* ]]; then exit 1; fi
           xcrun --sdk iphoneos swiftc -swift-version 5 -parse-as-library -typecheck \
             -target arm64-apple-ios17.0 -module-name YingXia -sdk "$(xcrun --sdk iphoneos --show-sdk-path)" YingXia/*.swift
+      - name: 检查并准备指定版本的 iPhone 运行时
+        if: inputs.mac == 'xcode-27'
+        timeout-minutes: 20
+        run: python3 scripts/prepare-simulator.py
       - name: 运行 XCTest、启动模拟器、编译 arm64 应用
         run: bash scripts/verify-ios.sh
       - name: 保留测试报告、界面截图和构建产物
