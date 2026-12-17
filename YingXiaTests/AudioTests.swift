@@ -31,14 +31,19 @@ final class AudioTests: XCTestCase {
     }
 
     private func decode(_ url: URL) throws -> [[Float]] {
-        let file = try AVAudioFile(forReading: url)
-        let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: file.processingFormat,
-                                                   frameCapacity: AVAudioFrameCount(file.length)))
-        try file.read(into: buffer)
-        let data = try XCTUnwrap(buffer.floatChannelData)
-        return (0..<Int(file.processingFormat.channelCount)).map { channel in
-            Array(UnsafeBufferPointer(start: data[channel], count: Int(buffer.frameLength)))
+        let file = try AVAudioFile(forReading: url, commonFormat: .pcmFormatFloat32, interleaved: false)
+        let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: 4096))
+        var result = Array(repeating: [Float](), count: Int(file.processingFormat.channelCount))
+        while file.framePosition < file.length {
+            let requested = AVAudioFrameCount(min(4096, file.length - file.framePosition))
+            try file.read(into: buffer, frameCount: requested)
+            guard buffer.frameLength > 0 else { break }
+            let data = try XCTUnwrap(buffer.floatChannelData)
+            for channel in result.indices {
+                result[channel].append(contentsOf: UnsafeBufferPointer(start: data[channel], count: Int(buffer.frameLength)))
+            }
         }
+        return result
     }
 
     func testConversionProducesReadableAudioInAllFormats() async throws {
@@ -122,10 +127,17 @@ final class AudioTests: XCTestCase {
             let staged = try await AudioEngine.speedSource(job) { _ in }
             let original = try decode(input)
             let result = try decode(staged)
+            let metadata = try AVAudioFile(forReading: staged)
+            let hz = metadata.fileFormat.sampleRate
+            let description = "channels=\(channels) rate=\(hz) source=\(original.map { $0.count }) stored=\(metadata.length) read=\(result.map { $0.count })"
+            print("Speed staging", description)
+            XCTAssertEqual(hz, 48_000, description)
+            XCTAssertEqual(metadata.length, 72_000, description)
             XCTAssertEqual(result.count, channels)
             for (channel, data) in result.enumerated() {
-                guard data.count == 72_000, channel < original.count else {
-                    return XCTFail("变速音轨的片段或内部缓冲区长度不正确")
+                guard data.count == 72_000, channel < original.count, original[channel].count == 96_000 else {
+                    XCTFail("变速音轨的片段或内部缓冲区长度不正确 \(description)")
+                    continue
                 }
                 for i in [0, 8191, 8192, 47_999] {
                     XCTAssertEqual(data[i], original[channel][12_000 + i], accuracy: 0.0002)
