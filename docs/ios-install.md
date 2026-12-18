@@ -14,6 +14,8 @@
 
 ## 使用 Windows 和数据线
 
+**选设备前先确认是否接受无线调试。** 在 iloader 2.4.5 中，[选择设备会启动配对](https://github.com/nab138/iloader/blob/v2.4.5/src-tauri/src/device.rs#L121-L158)。即使使用 USB，工具建立受信任的 iPhone 会话后也会[请求开启无线调试](https://github.com/nab138/iloader/blob/v2.4.5/src-tauri/src/pairing.rs#L72-L107)。如果只想检查 USB 连接，请先使用 iTunes 或 Apple 设备，暂时不要在 iloader 中选中手机。
+
 1. 在电脑上下载试装包和校验文件。用 PowerShell 执行 `Get-FileHash`，后面加空格并拖入 IPA 文件，再按回车。确认显示的 SHA-256 和校验文件中同名一行一致。请保留 `.ipa` 扩展名。
 2. 按[设备连接说明](https://support.apple.com/zh-cn/108643)准备 iTunes 或 Apple 设备。用支持传输数据的线连接并解锁 iPhone。受信任的电脑可以访问设备上的部分内容，请先阅读[信任电脑的含义](https://support.apple.com/zh-cn/109054)。
 3. 如果选择第三方签名，请自行核对 [iloader 项目和发布文件](https://github.com/nab138/iloader/releases)。其 Windows 2.4.5 版安装程序没有 Windows 发布者签名。校验值可以核对文件一致性，无法保证软件安全。不要关闭系统防护。
@@ -35,7 +37,9 @@
 
 ## 常见问题
 
-**能看见设备名称，选择时却报配对错误。** 先解锁手机，停留在主屏幕，断开再接入 USB，完成系统要求的信任确认。确认 iTunes 或 Apple 设备能识别手机，再回到 iloader 刷新设备。如果仍然提示无法解析配对记录，保留错误文字和版本号，检查签名工具的兼容性。不要因此抹掉手机、降级或删除配对记录。
+**能看见设备名称，选择时却报配对错误。** 能读取机型和系统版本，只能说明 USB 通道可用。先解锁手机，停留在主屏幕，重新接入 USB，在 iTunes 或 Apple 设备中确认能正常打开手机详情页。如果电脑尚未获得信任，按 [Apple 的信任提示说明](https://support.apple.com/zh-cn/109054)处理。
+
+如果报错为 `failed to parse raw pairing file from bytes`，说明工具无法解析已有的配对记录。例如，iloader 2.4.5 使用的[配对库要求提供 WiFiMACAddress 字段](https://docs.rs/idevice/0.1.68/src/idevice/pairing_file.rs.html#66-82)。只凭这条通用错误无法确定缺少哪个字段。此时还没开始签名，换 IPA 或反复登录 Apple 账户无助于排查。不要自行填写地址、清空整台电脑的配对目录或因此降级系统。需要求助时，只提供去掉个人信息的错误文字和软件版本，不要上传完整日志或配对文件。
 
 **几天后应用无法打开。** [Apple 免费个人团队的描述文件有效期为 7 天](https://developer.apple.com/cn/help/account/basics/about-your-developer-account/)。到期后用同一账户、同一份包重新签名并安装。需要保留的结果应先存到相册或「文件」。
 
