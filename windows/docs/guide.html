@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; media-src data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>映匣 · Windows 使用说明</title><link rel="icon" href="{{mark}}">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6fb;color:#1e2d48;font:15px/1.78 'Segoe UI','Microsoft YaHei UI','PingFang SC',system-ui,sans-serif}
+main{max-width:1000px;margin:auto;padding:32px 28px 60px}nav,.brand,header,.links{display:flex;align-items:center;gap:18px}nav{flex-wrap:wrap;margin-bottom:24px}
+.brand{gap:10px;font-weight:700;font-size:21px;margin-right:auto}.brand img{width:36px}.brand small{padding-left:6px;font-size:13px;color:#70819f;font-weight:500}
+a{color:#3152d7;text-decoration:none}a:hover{text-decoration:underline}a:focus-visible,summary:focus-visible{outline:3px solid #6686ff;outline-offset:3px}
+header{position:relative;isolation:isolate;overflow:hidden;border-radius:24px;padding:34px 38px;background:linear-gradient(113deg,#e4ebff,#d6e6ff 61%,#d8d7ff);margin-bottom:20px}
+header div{max-width:60%}header>img{position:absolute;right:-2%;width:46%;max-height:117%;z-index:-1}h1{font-size:clamp(24px,3.25vw,34px);margin:1px 0 9px;letter-spacing:.02em;color:#1b3370}
+h2{font-size:21px;line-height:1.35;margin:0 0 17px}h3{font-size:16px;margin:14px 0 4px}p{margin:4px 0 10px}header p{color:#465c89}small,.soft{font-size:13px;color:#586888}
+section,.box{padding:26px 31px;background:#fff;border:1px solid #e5eaf5;border-radius:19px;margin:0 0 18px}
+.box{padding:20px 21px;margin:0;min-width:0}.box p{color:#526381;margin-bottom:0;font-size:14px}.box strong{display:block;font-size:16px;color:#2441aa}.box code{font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:18px}.steps{display:grid;grid-template-columns:1fr 268px;gap:24px;align-items:start}
+ul,ol{padding-left:1.5em;margin:8px 0}li{padding-left:3px;margin-bottom:8px}li::marker{font-weight:650;color:#435ef4}
+code{font-family:Consolas,"Microsoft YaHei UI",monospace;color:#354e9a;background:#eff3ff;overflow-wrap:anywhere;padding:2px 6px;border-radius:5px}
+.box code{display:inline-block;margin-top:9px}aside{background:#ecf8f6;color:#195d57;padding:13px 17px;border-radius:13px;margin:15px 0 0;font-size:14px}
+video{width:100%;display:block;background:#11182c;aspect-ratio:16/9;border-radius:12px}figure{margin:0;background:#f6f8fe;padding:13px;border-radius:16px}figcaption{font-size:13px;color:#536686;margin:9px 0}
+.btn{display:inline-flex;background:#405bf0;color:white;padding:7px 15px;border-radius:9px;font-size:14px;align-items:center;font-weight:600}.btn:hover{text-decoration:none;background:#3048d7}
+.links{flex-wrap:wrap;gap:9px 15px;font-size:14px;margin-top:17px}header .links a:not(.btn){color:#334fbb}
+details{border-top:1px solid #edf0f6;padding:12px 0}summary{cursor:pointer;font-weight:600}details p{margin:11px 0;color:#465a79}.full{width:100%;border:1px solid #e0e6f1;border-radius:12px;margin-top:6px}
+dl{display:grid;grid-template-columns:138px 1fr;margin:6px 0 0;gap:0}dt,dd{border-top:1px solid #edf1f6;padding:10px 0}dt{font-weight:650}dd{margin:0;color:#4b5f7e}
+footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;padding:0 5px;color:#637591;font-size:13px}section{scroll-margin-top:16px}
+@media(max-width:760px){.steps,.grid{grid-template-columns:1fr}.grid{gap:9px}.steps{gap:14px}.box{padding:15px 19px}.box code{margin-top:6px}main{padding:20px 13px 34px}
+header,section{padding:21px 18px}header div{max-width:100%}header>img{display:none}h1{font-size:25px}nav{gap:10px 16px;font-size:14px}.brand{width:100%;font-size:19px}.brand img{width:32px}dl{display:block}dt{padding-bottom:2px}dd{border-top:none;padding-top:0}figure{max-width:390px}section{font-size:14px}}
+@media print{body{background:white;font-size:11pt}main{padding:0}header>img,nav>a,.btn,video,footer a{display:none}header div{max-width:none}section,.box,header{padding:12px}a{color:inherit}.steps{display:block}figure{display:none}li,dt,dd,.box{break-inside:avoid}}
+</style></head>
+<body><main id="top">
+<nav aria-label="章节"><div class="brand"><img src="{{mark}}" alt="">映匣 <small>Windows · 1.1</small></div><a href="#live">iPhone 实况</a><a href="#tools">工具用法</a><a href="#phone">手机连接</a><a href="#faq">常见问题</a></nav>
+<header><div><h1>从第一个文件开始</h1><p>完整解压后打开 <b>映匣.exe</b>，选工具，拖入文件。调整参数后点击蓝色操作按钮，处理完成就能打开文件夹。原文件保留在原处。</p>
+<div class="links"><a class="btn" href="#live">制作实况照片</a><a href="#tools">查看 13 项工具 ↓</a></div></div><img src="{{scene}}" alt=""></header>
+<div class="grid">
+<div class="box"><strong>先完整解压</strong><code>Windows 10 / 11 x64</code><p>解压到可以写入的文件夹。请保留「映匣.exe」「_internal」「bin」的相对位置。程序没有发布者签名，请核对来源和校验值。</p></div>
+<div class="box"><strong>找到处理结果</strong><code>导出</code><p>默认保存到程序旁的「导出」文件夹，重名自动编号。点击「更改」可另选目录。任务记录只保留到本次退出。</p></div>
+<div class="box"><strong>试做一张实况</strong><code>实况测试样片</code><p>横屏和竖屏文件夹各有一组 JPG 和 MOV。可以将 MOV 拖到工具里试做，或直接把文件对传给 iPhone。</p></div>
+</div>
+<section id="live"><h2>视频转 iPhone 实况照片</h2>
+<div class="steps"><div><ol>
+<li>点「开始制作」，选择一段视频。如需精确定位，可用数字框输入开始和结束时间，单位为秒，选区最长 3 秒。</li>
+<li>拖动「封面」滑块到喜欢的画面。建议保留 1920 px 默认值。关掉「保留原声」可制作静音实况。</li>
+<li>点「制作实况」，完成后点「预览实况」。点击封面播放导出的片段，再点一次回到封面。</li>
+<li>Windows 版点「打开文件夹」。手机或浏览器点「打包下载」，解压后会得到<b>同名 JPG 和 MOV</b>。两份文件需要一起导入。</li>
+</ol></div>
+<figure><video controls playsinline preload="none" poster="{{poster}}" src="{{clip}}"></video><figcaption>横屏测试样片 · 3 秒，含测试音。建议调低播放音量。下载包还包含一组竖屏样片。</figcaption><a class="btn" download="映匣-实况样片.zip" href="{{examples}}">下载两组测试样片</a></figure></div>
+<h3>用 iPhone 版映匣导入</h3>
+<p>将 JPG、MOV 两份原件传到 iPhone 的「文件」，压缩包请先解压。在已安装的 iPhone 版映匣中，打开「视频转实况」，选择「导入已有配对」，一次选择同一组的两份文件。预览后点「保存到相册」。<a href="https://github.com/linkjiang7/video-processing/blob/main/docs/ios-install.md" target="_blank" rel="noopener noreferrer">查看 iPhone 试装说明 ↗</a></p>
+<p>也可使用支持成对导入实况照片的工具。电脑预览只能检查封面和视频内容。</p>
+<aside><b>保留两份原始导出文件。</b> 分开保存到相册、只给其中之一改名、用聊天软件压缩，或清除实况封面的 EXIF 都可能使配对失败。导入后在 iPhone「照片」中查看是否显示 LIVE，并长按测试。文件配对和封面时间已校验，尚未用真实 iPhone 验证导入或动态锁屏。<a href="https://developer.apple.com/documentation/avfoundation/capturing-and-saving-live-photos" target="_blank" rel="noopener noreferrer">Apple 实况照片说明 ↗</a></aside>
+</section>
+<section id="tools"><h2>13 项工具怎么用</h2>
+<p class="soft">在主页按 Ctrl + K 搜索。实况、GIF 和音频裁剪每次处理一份素材，其他工具支持多选，每批最多 100 份。大文件建议分批添加。</p>
+<h3>图片</h3><dl>
+<dt>图片格式转换</dt><dd>Windows 版可输出 JPG、PNG、WebP、HEIC、AVIF、BMP、TIFF、GIF。透明图转 JPG 可选白色或深色填充。动图和多页图片转为静态首帧。</dd>
+<dt>图片压缩</dt><dd>选 JPG 或 WebP。想限制到 200 KB 就在「目标大小」填 200，必要时程序会缩小尺寸。留空可直接调整画质和最长边。</dd>
+<dt>清除 EXIF</dt><dd>移除照片的位置、设备、拍摄时间等信息。普通正向 JPEG 保留压缩画面数据，带旋转标记等情况会重新编码。分享前也请检查文件名、文字、水印、人脸和画面中的位置线索。</dd>
+<dt>长图拼接</dt><dd>至少选择两张，用列表箭头调整顺序。纵向统一宽度，横向统一高度，可设置间隔、背景和输出格式。长截图建议用 PNG。</dd>
+</dl>
+<h3>视频</h3><dl>
+<dt>视频转实况</dt><dd>截取最长 3 秒，选择封面，生成同名照片和视频。<a href="#live">查看导入步骤 ↑</a></dd>
+<dt>视频倒放</dt><dd>反转整段画面，可同时倒放声音或输出静音视频。长视频将分段处理，需预留临时空间。</dd>
+<dt>视频转 GIF</dt><dd>片段最长 60 秒。初次建议选 3 至 5 秒、480 px、12 fps。文件过大时缩短时间或降低分辨率、帧率和颜色数。</dd>
+<dt>视频提取音频</dt><dd>选择包含声音的视频，导出第一条音轨。可选 MP3、M4A、WAV、FLAC、AAC、OGG 或 Opus。</dd>
+<dt>视频镜像旋转</dt><dd>先左右或上下翻转，再顺时针转 0°、90°、180° 或 270°。只镜像时，把旋转设为 0°。</dd>
+<dt>视频变速</dt><dd>从 0.25× 到 4×，勾选保留声音可尽量保持音调。2× 会把 1 分钟缩短到约 30 秒。</dd>
+<dt>视频压缩</dt><dd>可选画质和分辨率，或填目标 MB 数进行两遍编码。大小为估算值，需要严格控制体积时建议留出一些余量。原视频已很小时可继续降低画质或分辨率。</dd>
+</dl>
+<h3>音频</h3><dl>
+<dt>音频格式转换</dt><dd>支持上述 7 种输出格式。常规分享可选 MP3，继续编辑可选 WAV 或 FLAC。有损音频转无损格式无法还原已丢失的细节。</dd>
+<dt>音频裁剪</dt><dd>拖动两端滑块或填入时间，点「试听片段」。淡入淡出分别应用于两端，最长各占片段的一半。</dd>
+</dl></section>
+<section id="phone"><h2>手机扫码使用电脑处理</h2>
+<ol><li>电脑与手机接入同一个可信的私人局域网。在 Windows 版左下角点「手机连接」，选择电脑的局域网地址，点「开启连接」。</li>
+<li>用手机浏览器扫描二维码或打开面板中的地址。此时文件会通过局域网传到这台电脑处理，单文件上限 2 GB。任务完成后先在手机上下载并检查结果。</li>
+<li>回电脑点「断开手机连接」。仅关闭二维码窗口不会停止连接。正常断开会清理手机会话中的临时文件。</li></ol>
+<p class="soft">连接默认关闭，使用 HTTP 明文传输。持有本次地址的人可以访问手机会话，请勿在公共网络开启或转发二维码。Windows 版的「打开网页版」仅供同一台电脑访问，退出程序后连接会结束。</p></section>
+<section id="faq"><h2>常见问题</h2>
+<details open><summary>找不到结果或想换台电脑</summary><p>Windows 桌面版会另存，重名自动编号。用「任务记录」查看本次进度和文件夹。移动程序时完整复制整个便携目录，至少保留「映匣.exe」「_internal」和「bin」。在可写目录解压运行。启动需要 Microsoft Edge WebView2 运行时。</p><p>如果打开时报告缺少 WebView2，可查看 <a href="https://developer.microsoft.com/microsoft-edge/webview2/" target="_blank" rel="noopener noreferrer">微软提供的 WebView2 运行时 ↗</a>。如果系统报错，请先核实来源及文件完整性，保留系统防护。</p></details>
+<details><summary>视频无法预览或处理时内存不足</summary><p>部分 HEVC、MKV 或音频编码可能无法直接播放，可先试着导出。大文件请减少单次任务数量，给临时文件保留足够的磁盘空间。手机访问时，断开连接前先下载结果。</p></details>
+<details><summary>实际检查了哪些内容</summary><p>Windows 媒体处理引擎通过 33 项样例测试。共用界面完成 13 项工具导出。手机访问通过回环地址模拟，未在实际 Wi-Fi 上验证。本版使用独立的 FFmpeg 工具。许可说明、源码和版本见同目录的「第三方组件.md」。</p></details>
+<details><summary>查看工具箱首页</summary><img class="full" loading="lazy" src="{{screen}}" alt="Windows 界面的分类、搜索、导出文件夹、实况入口及其他十二项工具"></details>
+</section>
+<footer><span>映匣 · 本地媒体工具箱　2026 年 12 月</span><a href="#top">回到顶部 ↑</a></footer>
+</main></body></html>

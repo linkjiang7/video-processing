@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f6f8fc">
+<title>映匣 · 媒体工具箱</title>
+<link rel="icon" href="ui/mark.svg">
+<link rel="stylesheet" href="ui/style.css">
+<script defer src="ui/icons.js"></script>
+<script defer src="ui/app.js"></script>
+</head>
+<body>
+<div class="layout">
+<aside id="rail"></aside>
+<main id="main" tabindex="-1">
+ <div id="screen"><div class="loading"><img src="ui/mark.svg" alt="">正在启动映匣…</div></div>
+</main>
+</div>
+<div id="shade" hidden></div>
+<dialog id="modal"></dialog>
+<div id="toast" role="status" hidden></div>
+<input id="choose" type="file" hidden multiple>
+</body>
+</html>

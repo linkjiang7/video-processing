@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 224" fill="none">
+<defs>
+ <linearGradient id="sky" x2=".1" y2="1"><stop stop-color="#6587ee"/><stop offset=".38" stop-color="#bcbeff"/><stop offset=".61" stop-color="#ffcdc4"/><stop offset="1" stop-color="#ffbb94"/></linearGradient>
+ <linearGradient id="lake" x2=".13" y2="1"><stop stop-color="#f5bbd0"/><stop offset=".39" stop-color="#899aea"/><stop offset="1" stop-color="#405bc0"/></linearGradient>
+ <linearGradient id="hill" x1=".05" y1=".1" x2=".74" y2="1"><stop stop-color="#708ee1"/><stop offset=".87" stop-color="#374abe"/></linearGradient>
+ <linearGradient id="back" x2=".78" y2=".64"><stop stop-color="#d8d9ff"/><stop offset=".8" stop-color="#8d8bec"/><stop offset="1" stop-color="#b8b1ff"/></linearGradient>
+ <linearGradient id="middle" x2=".1" y2=".99"><stop stop-color="#bceffd"/><stop offset=".8" stop-color="#6ca4fa"/></linearGradient>
+ <linearGradient id="shine" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".58"/><stop offset="1" stop-color="#fff" stop-opacity=".12"/></linearGradient>
+ <filter id="shadow" x="-40%" y="-50%" width="180%" height="225%"><feDropShadow dx="0" dy="12" stdDeviation="12" flood-color="#384bba" flood-opacity=".24"/></filter>
+ <filter id="blur" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="12"/></filter>
+ <clipPath id="clip"><rect width="229" height="146" rx="15"/></clipPath>
+ <path id="star" d="M0-13C1-4 4-1 12 0 4 1 1 5 0 13-1 5-4 1-12 0-4-1-1-4 0-13Z"/>
+</defs>
+<g opacity=".65" stroke="#fff" stroke-width="1.3">
+ <ellipse cx="305" cy="120" rx="238" ry="96" transform="rotate(-18 305 120)" />
+ <ellipse cx="312" cy="123" rx="247" ry="103" transform="rotate(-18 312 123)" opacity=".65"/>
+</g>
+<g filter="url(#shadow)">
+ <g transform="translate(235 31) rotate(12 115 73)"><rect x="-3" y="-3" width="235" height="152" rx="18" fill="#fff" fill-opacity=".68"/><rect width="229" height="146" rx="15" fill="url(#back)"/></g>
+ <g transform="translate(193 37) rotate(4 115 73)"><rect x="-3" y="-3" width="235" height="152" rx="18" fill="#f6faff"/><rect width="229" height="146" rx="15" fill="url(#middle)"/></g>
+ <g transform="translate(154 44) rotate(-7 114 73)">
+  <rect x="-4.5" y="-4.5" width="238" height="155" rx="19.5" fill="white"/>
+  <g clip-path="url(#clip)">
+   <path fill="url(#sky)" d="M0 0H229V146H0z"/>
+   <circle cx="142" cy="67" r="26" fill="#fff3bd" opacity=".62" filter="url(#blur)"/>
+   <circle cx="142" cy="67" r="19" fill="#fff8d5"/>
+   <path fill="#ffd7d7" opacity=".63" d="M64 50Q84 42 100 48L124 50ZM150 62Q163 56 173 58L188 61ZM78 37Q101 30 115 37z"/>
+   <path d="M0 74L28 65L43 70L88 53L109 67L121 66L139 78L154 74L163 77L190 61L222 67L229 62V105H0Z" fill="#b193d7"/>
+   <path d="M0 69Q24 61 38 68T73 70Q88 70 104 79T141 90H0Z" fill="#8b82d9"/>
+   <path d="M130 90L154 81L169 82L195 67L207 68L230 51V97L165 100Z" fill="#8380da"/>
+   <path fill="url(#lake)" d="M-1 86H231V148H-1Z"/>
+   <g stroke="#ffe2ce" stroke-linecap="round">
+    <path d="M102 88h47m-30 3h46m-34 4h21m-12 3h29m-44 3h20m-22 5h15m6 0h13m-24 6h18m7 1h12m-43 8h11m5 4h9"/>
+    <path d="M82 97h24m3 9h6m63-8h22m-35 9h18m-76 7h11m-9 10h20m25 4h12m-48 7h13" opacity=".5"/>
+   </g>
+   <path d="M0 49L21 56L38 71L52 73L71 85L98 92L27 98L0 101z" fill="url(#hill)"/>
+   <path d="M0 70L18 81L36 98L56 102L66 108L0 118Z" fill="#3447b2"/>
+   <path d="M230 69L214 77L207 84L190 88L182 94L229 99Z" fill="#4c54be"/>
+   <path d="M230 86L208 98L206 105L186 112L177 119L147 124L136 131L104 137L86 146H230Z" fill="url(#hill)"/>
+   <path d="M231 103L217 110L204 113L199 120L183 125L172 136L153 140L147 148H231Z" fill="#24389a"/>
+   <path d="M0 102L14 110L33 112L49 120L64 132L81 136L92 146H0Z" fill="#28398b"/>
+   <g stroke="#3a4c96" stroke-linecap="round" stroke-width="1.2">
+    <path d="M119 28q5-1 7 3 1-4 6-4m31 17q4-1 6 2 1-3 5-3m-30-7q3-1 5 1 1-3 4-3"/>
+   </g>
+   <g transform="translate(23 22)" stroke="#fff" stroke-width="1.35">
+    <circle r="10" stroke-dasharray="1 2.14"/><circle r="7"/><circle r="3.7"/>
+   </g>
+  </g>
+ </g>
+</g>
+<g transform="translate(395 154)" filter="url(#shadow)">
+ <circle r="38" fill="#6783f4" opacity=".85"/><circle r="38" fill="url(#shine)" stroke="white" stroke-width="1.8"/>
+ <path d="M-9-13Q-9-18-4-15L15-3Q20 0 15 3L-4 15Q-9 18-9 13Z" fill="white"/>
+</g>
+<use href="#star" x="109" y="88" fill="white"/><use href="#star" transform="translate(126 71) scale(.45)" fill="#849ffc"/>
+<use href="#star" transform="translate(489 135) scale(.78)" fill="white"/>
+<circle cx="467" cy="48" r="5" stroke="white" stroke-width="2.2"/>
+<circle cx="93" cy="150" r="4" fill="#aebdff"/>
+</svg>

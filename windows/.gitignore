@@ -1,0 +1,24 @@
+# Local development and release files
+/.venv/
+/venv/
+/bin/
+/build/
+/dist/
+/dist-*/
+/resources/
+/test/
+/uicheck/
+/导出/
+/yx-*/
+/偏好.json
+__pycache__/
+*.log
+*.py[cod]
+*.exe
+*.dll
+*.pyd
+*.lnk
+*.pfx
+*.dpapi
+*.tmp
+*.part

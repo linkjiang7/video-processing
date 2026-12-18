@@ -1,14 +1,23 @@
 # 视频处理
 
-**映匣** 是一款面向 iPhone 和 iPad 的中文媒体工具箱。选取素材、预览、处理，再决定是否保存到相册或「文件」。所有媒体处理都在本机完成。
+**映匣** 是一款中文媒体工具箱，可在 Windows、iPhone 和 iPad 上处理实况照片、视频、图片与音频。两端均有 13 项工具，素材在本机处理。Windows 版还可以手动开启手机局域网连接。
 
-**[下载 iPhone 试装包](https://github.com/linkjiang7/video-processing/releases/download/v1.0.0-beta.1/YingXia-Test.ipa)**　·　[Windows 安装与续签](docs/ios-install.md)　·　[全部下载和验收记录](https://github.com/linkjiang7/video-processing/releases/tag/v1.0.0-beta.1)
+| 平台 | 下载 | 使用说明 |
+| --- | --- | --- |
+| Windows 10 / 11 x64 | **[下载 Windows 便携版 ZIP](https://github.com/linkjiang7/video-processing/releases/download/windows-v1.1.0/YingXia-Windows-x64.zip)** | [解压运行与源码构建](windows/) · [Windows 发布页](https://github.com/linkjiang7/video-processing/releases/tag/windows-v1.1.0) |
+| iPhone / iPad · iOS 17 起 | **[下载 iPhone 试装包](https://github.com/linkjiang7/video-processing/releases/download/v1.0.0-beta.1/YingXia-Test.ipa)** | [用 Windows 签名与续签](docs/ios-install.md) · [iOS 发布页](https://github.com/linkjiang7/video-processing/releases/tag/v1.0.0-beta.1) |
 
-试装版需要自行签名，直接在 iPhone 上点开 IPA 无法安装。最低部署版本为 iOS 17。要先看看怎么用，可以下载[离线中文指南](https://github.com/linkjiang7/video-processing/releases/download/v1.0.0-beta.1/YingXia-Guide.html)，其中有模拟器截图和两组实况样片。
+**在电脑上使用**　将 ZIP 全部解压到可写目录，打开「映匣」文件夹并双击 `映匣.exe`。保留同目录的 `bin` 和 `_internal`。结果默认另存到「导出」。程序未使用 Windows 发布者证书签名，可对照[校验清单](https://github.com/linkjiang7/video-processing/releases/download/windows-v1.1.0/SHA256SUMS.txt)检查下载文件。
 
-<p align="center"><img src="YingXia/Assets.xcassets/Landscape.imageset/scene.png" width="390" alt="映匣实况照片插画"></p>
+[查看 Windows 界面和格式清单](windows/) · [下载离线中文说明和样片](https://github.com/linkjiang7/video-processing/releases/download/windows-v1.1.0/YingXia-Windows-Guide.html) · [第三方组件与 FFmpeg 源码](windows/THIRD_PARTY.md)
 
-## 13 项工具
+**在 iPhone 上使用**　试装版需要自行签名，直接在手机上点开 IPA 无法安装。可以先下载 [iOS 离线中文指南](https://github.com/linkjiang7/video-processing/releases/download/v1.0.0-beta.1/YingXia-Guide.html)查看截图和实况样片。将电脑生成的同名 JPG 与 MOV 一起传到「文件」，再用「导入已有配对」预览并保存。
+
+<p align="center"><img src="windows/docs/home.png" width="820" alt="映匣 Windows 版首页，包含实况照片、图片、视频与音频工具"></p>
+
+## iPhone 与 iPad 版的 13 项工具
+
+两个平台支持的输出格式有所不同。例如 Windows 支持将音频导出为 MP3，iPhone 与 iPad 版支持以下格式。
 
 | 类别 | 工具 | 导出与设置 |
 | --- | --- | --- |
@@ -17,7 +26,7 @@
 | 视频 | 倒放、转 GIF、提取音频、镜像与旋转、变速、压缩 | 分段倒放画面和声音，0.25 至 4 倍变速，选择音调、静音、分辨率与目标体积 |
 | 音频 | 格式转换、裁剪 | M4A、WAV、CAF、AIFF，支持片段试听和首尾淡入淡出 |
 
-## 制作和导入实况
+## 在 iPhone 上制作和导入实况
 
 1. 打开「视频转实况」，选择「从视频制作」。从相册或「文件」选择一段视频。
 2. 调整开始、结束和封面时间，选择是否静音，点「开始处理」。
@@ -28,7 +37,7 @@
 
 首次存入相册时，映匣只请求添加照片的权限。选择相册内容使用系统选择器。素材在 iCloud 上时，系统可能需要先下载原件。应用没有自建服务器、统计 SDK 或账户系统。清除 EXIF 只能处理元数据，画面中的文字、人脸等仍然可见。
 
-## 运行和测试
+## iOS 运行和测试
 
 使用 macOS 和 Xcode 27.3 或更新版本打开 `YingXia.xcodeproj`，选中 `YingXia` 方案和 iOS 27.3 模拟器，按 ⌘R 运行，按 ⌘U 测试。最低部署版本保留 iOS 17。工程只用 Apple 系统框架。真机调试需要在 Signing & Capabilities 中选择自己的 Team，必要时更换 Bundle Identifier。
 
@@ -45,7 +54,7 @@ bash scripts/verify-ios.sh
 
 只有 GitHub 托管运行器的临时模拟器测试包会请求读取测试相册。界面测试处理系统授权弹窗，用合成素材生成实况并保存，检查相册只新增一个项目，确认照片和配对视频都在，再通过 PhotoKit 读回实况。正式包的验证会拒绝额外的相册读取权限。其他界面测试会逐个打开工具，检查文件与相册入口，并切换实况导入模式。
 
-## 使用边界
+## iOS 使用边界
 
 - 「本次导出」为临时记录，重新启动会清理。请先保存要保留的结果。处理中保持应用在前台。
 - 图片重绘限制为 2500 万像素，长图一次最多 30 张。动图转静图只取首帧，HEIC 编码需设备支持。
