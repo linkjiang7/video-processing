@@ -2,6 +2,10 @@
 
 **映匣** 是一款面向 iPhone 和 iPad 的中文媒体工具箱。选取素材、预览、处理，再决定是否保存到相册或「文件」。所有媒体处理都在本机完成。
 
+**[下载 iPhone 试装包](https://github.com/linkjiang7/video-processing/releases/download/v1.0.0-beta.1/YingXia-Test.ipa)**　·　[Windows 安装与续签](docs/ios-install.md)　·　[全部下载和验收记录](https://github.com/linkjiang7/video-processing/releases/tag/v1.0.0-beta.1)
+
+试装版需要自行签名，直接在 iPhone 上点开 IPA 无法安装。最低部署版本为 iOS 17。要先看看怎么用，可以下载[离线中文指南](https://github.com/linkjiang7/video-processing/releases/download/v1.0.0-beta.1/YingXia-Guide.html)，其中有模拟器截图和两组实况样片。
+
 <p align="center"><img src="YingXia/Assets.xcassets/Landscape.imageset/scene.png" width="390" alt="映匣实况照片插画"></p>
 
 ## 13 项工具

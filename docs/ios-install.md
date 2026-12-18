@@ -1,0 +1,42 @@
+# 在 iPhone 上试用映匣
+
+从[项目发布页](https://github.com/linkjiang7/video-processing/releases/tag/v1.0.0-beta.1)下载 **YingXia-Test.ipa**。这是给自己的设备测试用的未签名文件，直接在手机上轻点不会安装。映匣本身无需登录，照片、音频和视频都在本机处理。
+
+| 文件 | 用途 |
+| --- | --- |
+| `YingXia-Test.ipa` | 试装包。需要签名后安装到 iPhone 或 iPad |
+| `YingXia-Test-SDK26.5.ipa` | 同一份源码，用 iOS 26.5 SDK 构建的备用包。两份 IPA 选一份即可 |
+| `YingXia-Guide.html` | 离线中文指南，含操作步骤、模拟器截图和可下载的样片。用浏览器打开 |
+| `YingXia-LivePhoto-Samples.zip` | 横屏和竖屏两组合成实况样片，每组各含一个 JPG 和一个 MOV |
+| `YingXia-Checks.md` | 构建来源、模拟器测试结果与验证范围 |
+| `SHA256SUMS.txt` | 核对下载文件和发布版本是否一致 |
+| GitHub 的 Source code | Xcode 工程源码，适合自行构建 |
+
+## 使用 Windows 和数据线
+
+1. 在电脑上下载试装包和校验文件。用 PowerShell 执行 `Get-FileHash`，后面加空格并拖入 IPA 文件，再按回车。确认显示的 SHA-256 和校验文件中同名一行一致。请保留 `.ipa` 扩展名。
+2. 按[设备连接说明](https://support.apple.com/zh-cn/108643)准备 iTunes 或 Apple 设备。用支持传输数据的线连接并解锁 iPhone。受信任的电脑可以访问设备上的部分内容，请先阅读[信任电脑的含义](https://support.apple.com/zh-cn/109054)。
+3. 如果选择第三方签名，请自行核对 [iloader 项目和发布文件](https://github.com/nab138/iloader/releases)。其 Windows 2.4.5 版安装程序没有 Windows 发布者签名。校验值可以核对文件一致性，无法保证软件安全。不要关闭系统防护。
+4. 在 iloader 里选择当前连接的 iPhone。要使用简体中文，打开 **Settings → Language → Simplified Chinese（简体中文）**。仅在你信任该工具时亲自登录测试用 Apple 账户并完成双重认证，不必退出手机上的 iCloud。可以不勾选「保存凭据」。
+5. 点 **导入 IPA（Import IPA）**，选中刚下载的 `YingXia-Test.ipa`。等待签名和安装完成。无需安装其他手机应用，也无需导出或分享配对文件。
+6. 如果手机提示开发者未受信任，在「设置 → 通用 → VPN 与设备管理」只核对并信任自己用于签名的账户。如果系统要求开启[开发者模式](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device)，请先查看安全提示，再决定是否开启，按系统提示重启并确认。
+
+**如果提示撤销已有证书，请先取消。** 其他应用可能仍在使用这些证书。不要向他人发送密码、验证码、证书或配对文件。
+
+## 使用 Mac 和 Xcode
+
+下载源码并解压，打开 `YingXia.xcodeproj`，选择方案 `YingXia`。在 Signing & Capabilities 选自己的 Team，保留自动管理签名。为自己的试装版选择一个独立、可用的 Bundle Identifier，选择连接的 iPhone 后按 ⌘R。也可以选择 iPhone 模拟器运行。[Apple 真机与模拟器运行说明](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices)
+
+## 第一次试用
+
+1. 进入「视频转实况」，选一段有声音的视频，截取 0.5 至 3 秒，选定封面后点「开始处理」。
+2. 长按预览，点「保存到相册」。允许添加照片即可。进入系统「照片」，检查只新增一张实况、封面符合选择、长按能播放、原视频还在。
+3. 试用配对导入时，在「文件」中解压样片 ZIP。进入「导入已有配对」，从同一组一次选入 JPG 和 MOV，验证预览后再保存。系统相册识别和动态锁屏壁纸有各自的要求。
+
+## 常见问题
+
+**能看见设备名称，选择时却报配对错误。** 先解锁手机，停留在主屏幕，断开再接入 USB，完成系统要求的信任确认。确认 iTunes 或 Apple 设备能识别手机，再回到 iloader 刷新设备。如果仍然提示无法解析配对记录，保留错误文字和版本号，检查签名工具的兼容性。不要因此抹掉手机、降级或删除配对记录。
+
+**几天后应用无法打开。** [Apple 免费个人团队的描述文件有效期为 7 天](https://developer.apple.com/cn/help/account/basics/about-your-developer-account/)。到期后用同一账户、同一份包重新签名并安装。需要保留的结果应先存到相册或「文件」。
+
+**以后想正式发布。** 试装包使用独立标识 `com.linkjiang7.yingxia.trial`。正式分发需要从源码使用自己的开发者团队重新构建和签名，再通过 [App Store Connect](https://developer.apple.com/cn/help/app-store-connect/manage-builds/upload-builds/) 上传。试装版的临时结果不会自动迁移。
