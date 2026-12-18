@@ -30,7 +30,7 @@ final class NavigationTests: XCTestCase {
 
     #if YINGXIA_CI_PHOTOS && targetEnvironment(simulator)
     @MainActor
-    func testSavingCreatesOnePlayableLivePhotoInDisposableSimulator() throws {
+    func testSavesEachPairAsOnePlayableLivePhotoInDisposableSimulator() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-verifySyntheticPhoto", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
@@ -52,7 +52,10 @@ final class NavigationTests: XCTestCase {
             }
             if result.exists {
                 let label = result.label
-                if label == "One playable Live Photo" { return }
+                if label == "Five playable Live Photos" {
+                    print("PhotoKit read back one native, two Windows and two Android Live Photos")
+                    return
+                }
                 if label.hasPrefix("Failed:") { return XCTFail(label) }
             }
             Thread.sleep(forTimeInterval: 0.5)

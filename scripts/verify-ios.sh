@@ -40,7 +40,9 @@ echo "Testing on $device"
 sim=(-configuration Debug -destination "platform=iOS Simulator,id=$device")
 if [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]]; then
   # Only the temporary simulator test build is allowed to inspect its synthetic photo library.
-  sim+=('SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) YINGXIA_CI_PHOTOS'
+  # Only this CI build includes the fixture files in the application bundle.
+  sim+=('EXCLUDED_SOURCE_FILE_NAMES='
+        'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) YINGXIA_CI_PHOTOS'
         'INFOPLIST_KEY_NSPhotoLibraryUsageDescription=Verify synthetic Live Photos in CI only.')
 fi
 echo "::group::生成未签名 arm64 应用"
@@ -51,6 +53,12 @@ app="$work/DerivedData/Build/Products/Release-iphoneos/YingXia.app"
 test -s "$app/YingXia"
 test -s "$app/Assets.car"
 test -s "$app/PrivacyInfo.xcprivacy"
+for fixture in YingXiaTests/{android,desktop}-{landscape,portrait}.{jpg,mov}; do
+  if [[ -e "$app/$(basename "$fixture")" ]]; then
+    echo "Test fixture found in Release: $fixture" >&2
+    exit 1
+  fi
+done
 plutil -lint "$app/Info.plist" "$app/PrivacyInfo.xcprivacy"
 /usr/libexec/PlistBuddy -c "Print :NSPhotoLibraryAddUsageDescription" "$app/Info.plist"
 if /usr/libexec/PlistBuddy -c "Print :NSPhotoLibraryUsageDescription" "$app/Info.plist" >/dev/null 2>&1; then
@@ -68,6 +76,13 @@ unzip -tq "$artifacts/YingXia-unsigned.ipa"
 echo "::group::编译模拟器应用与测试"
 xcodebuild "${project[@]}" "${sim[@]}" build-for-testing | tee "$artifacts/Build.log"
 echo "::endgroup::"
+if [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]]; then
+  simapp="$work/DerivedData/Build/Products/Debug-iphonesimulator/YingXia.app"
+  for fixture in YingXiaTests/{android,desktop}-{landscape,portrait}.{jpg,mov}; do
+    cmp "$fixture" "$simapp/$(basename "$fixture")"
+  done
+  echo "All 4 imported Live Photo pairs match their synthetic originals"
+fi
 echo "Booting iOS Simulator"
 xcrun simctl bootstatus "$device" -b | tee "$artifacts/Boot.log"
 echo "Running app tests"
@@ -106,7 +121,7 @@ log = (dest/'Tests.log').read_text()
 expected = {name for path in Path.cwd().glob('YingXia*Tests/*.swift')
             for name in re.findall(r'(?m)^    func (test\w+)\(', path.read_text())}
 if not (os.getenv('GITHUB_ACTIONS') == 'true' and os.getenv('RUNNER_ENVIRONMENT') == 'github-hosted'):
-    expected.remove('testSavingCreatesOnePlayableLivePhotoInDisposableSimulator')
+    expected.remove('testSavesEachPairAsOnePlayableLivePhotoInDisposableSimulator')
 missing = sorted(test for test in expected if test not in log)
 assert expected and not missing, ('Missing tests', missing)
 assert s['passedTests'] + s['skippedTests'] == len(expected), (s['passedTests'], s['skippedTests'], len(expected))

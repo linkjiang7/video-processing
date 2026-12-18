@@ -44,10 +44,26 @@
 		CE91A1CF48F67866ADF052B9 = { isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = YingXia.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		93AEA4EF3EC0A83D541B87BE = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = ( 2253413EF56515E3CC564939, 5B68BF4D43F6FE434228DE74, 0902C06D2F28C1BA23664C1C, E1A46F99BFE2B47D70D1CF3B, 0A4A20EEBBC1DBB9E588204B, 30753AC4125A4774F2C05124, 1FFE0508524A6C7B88DF27E3, 7DACD78958C03F77296F2AF5, 32D0D645E441E880838475E4, 03500CBF1650014EE8AA75D6, 6FF07ACE75ED9B89E54DB11B, 9CC9F5EB836329322C30F3C5, 31D27ACF6F439C1DF63B9CEB, 3E37B199BC283F1068F6FF2A, DAA5745F3B66134DAD92A442, 66F60778B1EB89CCEC66A03A, ); runOnlyForDeploymentPostprocessing = 0; };
 		960DB63E5FD4B4CF12B4552B = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = ( ); runOnlyForDeploymentPostprocessing = 0; };
-		586F30867E5312573B028AE3 = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = ( 222F0DBFFE5EB23DCD3FD16F, ECEEA0346EA710E5EAA22643, ); runOnlyForDeploymentPostprocessing = 0; };
+		586F30867E5312573B028AE3 = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = ( D342E9FE9EF397F053384835, 15616BE5E77A6A1729B095A9, E1DFB0E9E67E0723F1CE3EFA, C189838C0523ACEF08F8E57B, 4B808EC6583AA1E35A7BED1F, 70B668A328DC777A208D8AE3, B4D3A30B8E13C147A01FB1BB, 1D0B6534A2EAD9333B931F05, 222F0DBFFE5EB23DCD3FD16F, ECEEA0346EA710E5EAA22643, ); runOnlyForDeploymentPostprocessing = 0; };
 		281D848B6F852AE5DB385D9F = { isa = PBXNativeTarget; buildConfigurationList = 58732FFEBE2370ECC8C669E6; buildPhases = ( 93AEA4EF3EC0A83D541B87BE, 960DB63E5FD4B4CF12B4552B, 586F30867E5312573B028AE3, ); buildRules = (); dependencies = ( ); name = YingXia; productName = YingXia; productReference = CE91A1CF48F67866ADF052B9; productType = "com.apple.product-type.application"; };
 		6EBC6B12C225BBE5B6B330C8 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AudioTests.swift"; sourceTree = "<group>"; };
 		3913E12CB561BB48797E2072 = { isa = PBXBuildFile; fileRef = 6EBC6B12C225BBE5B6B330C8; };
+		D342E9FE9EF397F053384835 = { isa = PBXBuildFile; fileRef = B70F78EFAE09700EFE2A245F; };
+		15616BE5E77A6A1729B095A9 = { isa = PBXBuildFile; fileRef = 6D998FBCB030EE113AB91D3E; };
+		E1DFB0E9E67E0723F1CE3EFA = { isa = PBXBuildFile; fileRef = A523609EFB01A444A95D08FE; };
+		C189838C0523ACEF08F8E57B = { isa = PBXBuildFile; fileRef = 64F759F5A10134D8436E9934; };
+		EBBF5F42A67D88CD92BCFD7A = { isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "android-landscape.jpg"; sourceTree = "<group>"; };
+		B9F200B42A36741BD7DD9D08 = { isa = PBXBuildFile; fileRef = EBBF5F42A67D88CD92BCFD7A; };
+		4B808EC6583AA1E35A7BED1F = { isa = PBXBuildFile; fileRef = EBBF5F42A67D88CD92BCFD7A; };
+		D1239A926E527B02D7E14675 = { isa = PBXFileReference; lastKnownFileType = video.quicktime; path = "android-landscape.mov"; sourceTree = "<group>"; };
+		61C3A4BC61180C50F749FCAD = { isa = PBXBuildFile; fileRef = D1239A926E527B02D7E14675; };
+		70B668A328DC777A208D8AE3 = { isa = PBXBuildFile; fileRef = D1239A926E527B02D7E14675; };
+		AE906A6811F958800819BDB5 = { isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "android-portrait.jpg"; sourceTree = "<group>"; };
+		CE93DB5DC7CAA3434A2EE738 = { isa = PBXBuildFile; fileRef = AE906A6811F958800819BDB5; };
+		B4D3A30B8E13C147A01FB1BB = { isa = PBXBuildFile; fileRef = AE906A6811F958800819BDB5; };
+		93E5710B51E48703E8E00524 = { isa = PBXFileReference; lastKnownFileType = video.quicktime; path = "android-portrait.mov"; sourceTree = "<group>"; };
+		9C66C5EA95941745D9DC9506 = { isa = PBXBuildFile; fileRef = 93E5710B51E48703E8E00524; };
+		1D0B6534A2EAD9333B931F05 = { isa = PBXBuildFile; fileRef = 93E5710B51E48703E8E00524; };
 		B70F78EFAE09700EFE2A245F = { isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "desktop-landscape.jpg"; sourceTree = "<group>"; };
 		B6A8831B3ECBE637117F2398 = { isa = PBXBuildFile; fileRef = B70F78EFAE09700EFE2A245F; };
 		6D998FBCB030EE113AB91D3E = { isa = PBXFileReference; lastKnownFileType = video.quicktime; path = "desktop-landscape.mov"; sourceTree = "<group>"; };
@@ -62,11 +78,11 @@
 		E1CB4DA2F3ED98CD7B446005 = { isa = PBXBuildFile; fileRef = 30F03C049AC1ECFF69244BBF; };
 		3EDBC698256D6AE92379EB16 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "VideoTests.swift"; sourceTree = "<group>"; };
 		D22759FA164B5115D349B70B = { isa = PBXBuildFile; fileRef = 3EDBC698256D6AE92379EB16; };
-		79595FFCD3705056D3FC6416 = { isa = PBXGroup; children = ( 6EBC6B12C225BBE5B6B330C8, B70F78EFAE09700EFE2A245F, 6D998FBCB030EE113AB91D3E, A523609EFB01A444A95D08FE, 64F759F5A10134D8436E9934, 1B366DA8B716AC00D4C45F32, 30F03C049AC1ECFF69244BBF, 3EDBC698256D6AE92379EB16, ); path = YingXiaTests; sourceTree = "<group>"; };
+		79595FFCD3705056D3FC6416 = { isa = PBXGroup; children = ( EBBF5F42A67D88CD92BCFD7A, D1239A926E527B02D7E14675, AE906A6811F958800819BDB5, 93E5710B51E48703E8E00524, 6EBC6B12C225BBE5B6B330C8, B70F78EFAE09700EFE2A245F, 6D998FBCB030EE113AB91D3E, A523609EFB01A444A95D08FE, 64F759F5A10134D8436E9934, 1B366DA8B716AC00D4C45F32, 30F03C049AC1ECFF69244BBF, 3EDBC698256D6AE92379EB16, ); path = YingXiaTests; sourceTree = "<group>"; };
 		57C34BF1947298D8C7B4F03F = { isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = YingXiaTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		1575178745CEA96B2CB4E6F2 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = ( 3913E12CB561BB48797E2072, 7F82AA814A16B1F2A8F98B8B, E1CB4DA2F3ED98CD7B446005, D22759FA164B5115D349B70B, ); runOnlyForDeploymentPostprocessing = 0; };
 		B71D73FB0B9AEA731B68B350 = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = ( ); runOnlyForDeploymentPostprocessing = 0; };
-		9D61FC555908AB1DC2B8B3E6 = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = ( B6A8831B3ECBE637117F2398, 4EE27144CB6759B5E9CD2D27, 64DEDEB82ED43C75DCF5A30A, CED4ACA834FB4B33A0F376D5, ); runOnlyForDeploymentPostprocessing = 0; };
+		9D61FC555908AB1DC2B8B3E6 = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = ( B9F200B42A36741BD7DD9D08, 61C3A4BC61180C50F749FCAD, CE93DB5DC7CAA3434A2EE738, 9C66C5EA95941745D9DC9506, B6A8831B3ECBE637117F2398, 4EE27144CB6759B5E9CD2D27, 64DEDEB82ED43C75DCF5A30A, CED4ACA834FB4B33A0F376D5, ); runOnlyForDeploymentPostprocessing = 0; };
 		579F9AA9AB163A4B8313CDE9 = { isa = PBXNativeTarget; buildConfigurationList = B5F6C2E5317E0FB060D0D172; buildPhases = ( 1575178745CEA96B2CB4E6F2, B71D73FB0B9AEA731B68B350, 9D61FC555908AB1DC2B8B3E6, ); buildRules = (); dependencies = ( 9EC5A32AFFF395D3890F727A, ); name = YingXiaTests; productName = YingXiaTests; productReference = 57C34BF1947298D8C7B4F03F; productType = "com.apple.product-type.bundle.unit-test"; };
 		EB9CD9F1F3B1E83AEF1A93A6 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NavigationTests.swift"; sourceTree = "<group>"; };
 		11D1C14DBB674503B6677E8B = { isa = PBXBuildFile; fileRef = EB9CD9F1F3B1E83AEF1A93A6; };
@@ -85,6 +101,7 @@
 		98F54143AB4E86B28C3AFEE0 = { isa = PBXProject; attributes = { BuildIndependentTargetsInParallel = 1; LastUpgradeCheck = 1630; TargetAttributes = { 281D848B6F852AE5DB385D9F = { CreatedOnToolsVersion = 16.3; }; 579F9AA9AB163A4B8313CDE9 = { CreatedOnToolsVersion = 16.3; TestTargetID = 281D848B6F852AE5DB385D9F; }; F8EB093DE6C17019EAC048C5 = { CreatedOnToolsVersion = 16.3; TestTargetID = 281D848B6F852AE5DB385D9F; }; }; }; buildConfigurationList = 389E3AB3166B5E85D4DB22E9; compatibilityVersion = "Xcode 14.0"; developmentRegion = "zh-Hans"; hasScannedForEncodings = 0; knownRegions = ("zh-Hans", en, Base, ); mainGroup = B28B7AF69320201D1CF206EB; productRefGroup = FBDC4F23F93125BBEEAE800C; projectDirPath = ""; projectRoot = ""; targets = ( 281D848B6F852AE5DB385D9F, 579F9AA9AB163A4B8313CDE9, F8EB093DE6C17019EAC048C5, ); };
 		D618213F1E573BC21642CE38 = { isa = XCBuildConfiguration; buildSettings = {
 			ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon";
+			EXCLUDED_SOURCE_FILE_NAMES = "android-*.jpg android-*.mov desktop-*.jpg desktop-*.mov";
 			CODE_SIGN_STYLE = "Automatic";
 			CURRENT_PROJECT_VERSION = "1";
 			GENERATE_INFOPLIST_FILE = "YES";
@@ -106,6 +123,7 @@
 		}; name = Debug; };
 		831A07DEE475946774D5005A = { isa = XCBuildConfiguration; buildSettings = {
 			ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon";
+			EXCLUDED_SOURCE_FILE_NAMES = "android-*.jpg android-*.mov desktop-*.jpg desktop-*.mov";
 			CODE_SIGN_STYLE = "Automatic";
 			CURRENT_PROJECT_VERSION = "1";
 			GENERATE_INFOPLIST_FILE = "YES";

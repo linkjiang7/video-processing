@@ -1,3 +1,4 @@
+import AVFoundation
 import Photos
 import XCTest
 @testable import YingXia
@@ -31,10 +32,41 @@ final class LibraryTests: XCTestCase {
     }
 
     func testImportsDesktopLivePhotosInLandscapeAndPortrait() async throws {
-        // These files are byte-for-byte output of the desktop tool with synthetic bars and tone.
+        try await verifyPairImports(source: "desktop")
+    }
+
+    func testImportsAndroidLivePhotosInLandscapeAndPortrait() async throws {
+        try await verifyPairImports(source: "android")
+    }
+
+    func testAndroidCoverTimesAndAudioAreReadableByAVFoundation() async throws {
+        for (name, frame) in [("android-landscape", 45), ("android-portrait", 38)] {
+            let url = try XCTUnwrap(Bundle(for: LibraryTests.self).url(forResource: name, withExtension: "mov"))
+            let asset = AVURLAsset(url: url)
+            let audio = try await asset.loadTracks(withMediaType: .audio)
+            XCTAssertEqual(audio.count, 1, name)
+            let tracks = try await asset.loadTracks(withMediaType: .metadata)
+            let metadata = try XCTUnwrap(tracks.first)
+            let reader = try AVAssetReader(asset: asset)
+            let output = AVAssetReaderTrackOutput(track: metadata, outputSettings: nil)
+            let adaptor = AVAssetReaderOutputMetadataAdaptor(assetReaderTrackOutput: output)
+            XCTAssertTrue(reader.canAdd(output))
+            reader.add(output)
+            XCTAssertTrue(reader.startReading())
+            let group = try XCTUnwrap(adaptor.nextTimedMetadataGroup())
+            let item = try XCTUnwrap(group.items.first)
+            XCTAssertEqual(item.key as? String, "com.apple.quicktime.still-image-time", name)
+            let value = try await item.load(.numberValue)
+            XCTAssertEqual(value?.intValue, -1, name)
+            XCTAssertEqual(group.timeRange.start.seconds, Double(frame) / 30, accuracy: 0.002, name)
+        }
+    }
+
+    private func verifyPairImports(source: String) async throws {
+        // All pairs came from synthetic patterns and tones, without re-encoding.
         let bundle = Bundle(for: LibraryTests.self)
-        for (name, expected) in [("desktop-landscape", CGSize(width: 640, height: 360)),
-                                 ("desktop-portrait", CGSize(width: 360, height: 640))] {
+        for (name, expected) in [(source + "-landscape", CGSize(width: 640, height: 360)),
+                                 (source + "-portrait", CGSize(width: 360, height: 640))] {
             let original = try ["jpg", "mov"].map { ext in
                 try XCTUnwrap(bundle.url(forResource: name, withExtension: ext))
             }
