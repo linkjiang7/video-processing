@@ -17,7 +17,7 @@
 
 [查看 Windows 界面和格式清单](windows/) · [下载离线中文说明和样片](https://github.com/linkjiang7/video-processing/releases/download/windows-v1.1.0/YingXia-Windows-Guide.html) · [第三方组件与 FFmpeg 源码](windows/THIRD_PARTY.md)
 
-**在 iPhone 上使用**　试装版需要自行签名，直接在手机上点开 IPA 无法安装。可以先下载 [iOS 离线中文指南](https://github.com/linkjiang7/video-processing/releases/download/all-v1.1.3/YingXia-iPhone-Guide.html)查看截图和实况样片。将电脑生成的同名 JPG 与 MOV 一起传到「文件」，再用「导入已有配对」预览并保存。
+**在 iPhone 上使用**　试装版需要自行签名，直接在手机上点开 IPA 无法安装。可以先下载 [iOS 离线中文指南](https://github.com/linkjiang7/video-processing/releases/download/all-v1.1.3/YingXia-iPhone-Guide.html)查看截图和实况样片。如已在安卓或电脑上生成实况，请按照[跨设备导入步骤](docs/live-transfer.md)一起导入 JPG 和 MOV。
 
 <p align="center"><img src="windows/docs/home.png" width="820" alt="映匣 Windows 版首页，包含实况照片、图片、视频与音频工具"></p>
 
@@ -37,9 +37,9 @@
 1. 打开「视频转实况」，选择「从视频制作」。从相册或「文件」选择一段视频。
 2. 调整开始、结束和封面时间，选择是否静音，点「开始处理」。
 3. 在结果页长按预览，点「保存到相册」。应用会把封面和配对视频一起写入相册。选择「保存到文件」则会导出两个文件。
-4. 要导入电脑端生成的配对，先在「文件」解压实况 ZIP。进入「导入已有配对」，同时选中同一组 JPG 和 MOV。系统识别完成后再保存到相册。
+4. 导入安卓、Windows 或网页生成的配对时，先在「文件」解压实况 ZIP。进入「导入已有配对」，同时选中同一组 JPG 和 MOV。点「验证与预览」，再保存到相册。
 
-想试用配对导入时，可以从源码的 [YingXiaTests](YingXiaTests) 目录中选择同名的两份文件。横屏用 `desktop-landscape`，竖屏用 `desktop-portrait`。这两组实况是电脑端用测试图案和提示音制作的，只随测试包分发，正式应用不含样片。
+[下载四组实况样片 ZIP](https://github.com/linkjiang7/video-processing/releases/download/all-v1.1.3/YingXia-LivePhoto-Transfer.zip) · [导入步骤和常见问题](docs/live-transfer.md)。每组包含同名 JPG 和 MOV，由 iQOO 13 或 Windows 使用合成测试图和提示音生成。正式应用不含样片。
 
 首次存入相册时，映匣只请求添加照片的权限。选择相册内容使用系统选择器。素材在 iCloud 上时，系统可能需要先下载原件。应用没有自建服务器、统计 SDK 或账户系统。清除 EXIF 只能处理元数据，画面中的文字、人脸等仍然可见。
 
@@ -58,7 +58,7 @@ bash scripts/verify-ios.sh
 
 验收脚本会按源码逐项核对测试记录。仅当模拟器不支持 HEIC 编码时，允许跳过对应的设备能力测试。选择 27.4 时优先寻找匹配的 Xcode，包括预装的测试版。若 Apple 未向当前 Xcode 提供对应的 [模拟器运行时](https://developer.apple.com/documentation/xcode/downloading-and-installing-additional-xcode-components)，该版本仍待验证。
 
-只有 GitHub 托管运行器的临时模拟器测试包会请求读取测试相册。界面测试处理系统授权弹窗，用合成素材生成实况并保存，检查相册只新增一个项目，确认照片和配对视频都在，再通过 PhotoKit 读回实况。正式包的验证会拒绝额外的相册读取权限。其他界面测试会逐个打开工具，检查文件与相册入口，并切换实况导入模式。
+只有 GitHub 托管运行器的临时模拟器测试包会请求读取测试相册。测试先用合成视频制作一张实况，再分别导入安卓和 Windows 的横屏、竖屏样片。每次保存后检查相册只新增一个实况项目，确认照片和配对视频都在，再用 PhotoKit 读回。发布包检查会拒绝额外的相册读取权限和样片。其他界面测试会逐个打开工具，检查文件与相册入口，并切换实况导入模式。
 
 ## iOS 使用边界
 

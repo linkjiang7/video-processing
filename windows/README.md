@@ -21,7 +21,7 @@ Windows 10 / 11 x64，在本机处理视频、图片和音频。便携包包含 
 | 视频 | 倒放、转 GIF、提取音频、镜像与旋转、0.25 至 4 倍变速、按画质或目标大小压缩 |
 | 音频 | 格式转换、裁剪和淡入淡出。可输出 MP3、M4A、WAV、FLAC、AAC、OGG、Opus |
 
-按 **Ctrl + K** 搜索工具。先试用「实况测试样片」里的 MOV，无需拿自己的照片做测试。制作完成后保留同名的两份文件。如果已经安装 [iPhone 版映匣](https://github.com/linkjiang7/video-processing/blob/main/docs/ios-install.md)，可将原件传到「文件」，在「视频转实况 → 导入已有配对」中同时选中两份文件。分别保存、二次压缩或清除封面的 EXIF 可能破坏配对。实体 iPhone 相册和锁屏效果仍待实测。
+按 **Ctrl + K** 搜索工具。先试用「实况测试样片」里的 MOV，无需拿自己的照片做测试。制作完成后保留同名的两份文件。如果已经安装 [iPhone 版映匣](https://github.com/linkjiang7/video-processing/blob/main/docs/ios-install.md)，可将原件传到「文件」，在「视频转实况 → 导入已有配对」中同时选中两份文件。参见[四组实况样片和导入方法](https://github.com/linkjiang7/video-processing/blob/main/docs/live-transfer.md)。分别保存、二次压缩或清除封面的 EXIF 可能破坏配对。实体 iPhone 相册和锁屏效果仍待实测。
 
 程序默认只在本机开放会话。选用「手机连接」后，手机与电脑之间通过局域网 HTTP 明文传输，请只在可信网络上使用，并保管好二维码和会话链接。先将结果下载到手机，再在电脑上断开连接。程序仅处理你选取的内容，清除 EXIF 无法遮挡画面里的隐私。
 

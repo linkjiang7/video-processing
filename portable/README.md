@@ -10,7 +10,7 @@
 
 | 类别 | 工具 | 使用提示 |
 | --- | --- | --- |
-| 实况 | 视频转实况 | 选取最长 3 秒，下载 ZIP。解压后保留同名 JPG 和 MOV，按 [iPhone 指南](../docs/ios-install.md) 一起导入 |
+| 实况 | 视频转实况 | 选取最长 3 秒，下载 ZIP。解压后保留同名 JPG 和 MOV，按 [iPhone 实况指南](../docs/live-transfer.md) 一起导入 |
 | 图片 | 格式转换、图片压缩、清除 EXIF、长图拼接 | 支持读取 HEIC，可输出 JPG、PNG、WebP、BMP、TIFF、GIF。清除标签不会遮盖画面中的私人信息 |
 | 视频 | 倒放、转 GIF、提取音频、镜像旋转、变速、压缩 | 视频输出最长边不超过 1920 像素。部分源文件可能无法在浏览器直接预览 |
 | 音频 | 格式转换、裁剪 | 可导出 MP3、M4A、AAC、OGG、Opus、FLAC、WAV，支持片段试听和淡入淡出 |
@@ -41,6 +41,9 @@ $python = '.\windows\.venv\Scripts\python.exe'
 & $python -X utf8 portable/check_phone_video.py
 & $python -X utf8 portable/touch_test.py
 & $python -X utf8 portable/png_orientation_test.py
+& $python -X utf8 portable/recovery_test.py
 ```
 
 第一步生成合成素材。随后检查 27 组转换、13 项离线界面操作、29 个引擎产物，以及带旋转信息的 10 位 HEVC 竖屏视频。触屏测试覆盖纵向滚动、水平拖动、轻点与键盘，PNG 测试检查全部 8 种 EXIF 方向。界面测试在断网浏览器中记录网络请求，另行验证预览、下载和任务清理。
+
+恢复测试检查无音轨视频、损坏图片、空文件、同名批量下载、取消排队和运行中的任务，以及重新处理。另在浏览器中模拟安卓保存窗口取消、写入失败和分块重试，不会连接手机。可在命令后附上下载的离线 HTML 路径，直接检查发布文件。
