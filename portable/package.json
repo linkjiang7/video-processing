@@ -1,0 +1,7 @@
+{
+  "dependencies": {
+    "@ffmpeg/core": "0.12.10",
+    "fflate": "0.8.2",
+    "libheif-js": "1.23.7"
+  }
+}

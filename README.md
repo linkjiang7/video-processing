@@ -1,23 +1,29 @@
 # 视频处理
 
-**映匣** 是一款中文媒体工具箱，可在 Windows、iPhone 和 iPad 上处理实况照片、视频、图片与音频。两端均有 13 项工具，素材在本机处理。Windows 版还可以手动开启手机局域网连接。
+**映匣** 是一款中文媒体工具箱，提供安卓、Windows、iPhone / iPad 和单文件网页四种版本。每个版本都包含 13 项实况、视频、图片与音频工具，素材在本机处理。Windows 版还可以手动开启手机局域网连接。
 
 | 平台 | 下载 | 使用说明 |
 | --- | --- | --- |
+| 安卓手机 · Android 8 起 | **[下载安卓版 APK](https://github.com/linkjiang7/video-processing/releases/download/all-v1.1.3/YingXia-Android.apk)** | [iQOO 安装与保存](android/) · [扫码下载](docs/android-download.png) · [真机测试](android/TESTS.md) |
 | Windows 10 / 11 x64 | **[下载 Windows 便携版 ZIP](https://github.com/linkjiang7/video-processing/releases/download/windows-v1.1.0/YingXia-Windows-x64.zip)** | [解压运行与源码构建](windows/) · [Windows 发布页](https://github.com/linkjiang7/video-processing/releases/tag/windows-v1.1.0) |
 | iPhone / iPad · iOS 17 起 | **[下载 iPhone 试装包](https://github.com/linkjiang7/video-processing/releases/download/v1.0.0-beta.1/YingXia-Test.ipa)** | [用 Windows 签名与续签](docs/ios-install.md) · [iOS 发布页](https://github.com/linkjiang7/video-processing/releases/tag/v1.0.0-beta.1) |
+| 离线网页 · Chrome 或 Edge | **[下载单文件 HTML](https://github.com/linkjiang7/video-processing/releases/download/all-v1.1.3/YingXia-Offline.html)** | [使用与重新打包](portable/) · [离线组件许可](portable/THIRD_PARTY.md) |
+
+[下载四端合集 ZIP](https://github.com/linkjiang7/video-processing/releases/download/all-v1.1.3/YingXia-All.zip) · [发布说明与源码](https://github.com/linkjiang7/video-processing/releases/tag/all-v1.1.3) · [SHA-256 清单](https://github.com/linkjiang7/video-processing/releases/download/all-v1.1.3/SHA256SUMS.txt)
+
+**在安卓手机上使用**　打开下载的 APK，核对「映匣」后安装。用手机的系统文件选择器添加素材。完成后点「下载结果」或「打包下载」，再选保存位置。实况会导出供 iPhone 导入的 JPG 与 MOV 配对文件。需要试用时可[下载合成测试素材](https://github.com/linkjiang7/video-processing/releases/download/all-v1.1.3/YingXia-Android-Samples.zip)。
 
 **在电脑上使用**　将 ZIP 全部解压到可写目录，打开「映匣」文件夹并双击 `映匣.exe`。保留同目录的 `bin` 和 `_internal`。结果默认另存到「导出」。程序未使用 Windows 发布者证书签名，可对照[校验清单](https://github.com/linkjiang7/video-processing/releases/download/windows-v1.1.0/SHA256SUMS.txt)检查下载文件。
 
 [查看 Windows 界面和格式清单](windows/) · [下载离线中文说明和样片](https://github.com/linkjiang7/video-processing/releases/download/windows-v1.1.0/YingXia-Windows-Guide.html) · [第三方组件与 FFmpeg 源码](windows/THIRD_PARTY.md)
 
-**在 iPhone 上使用**　试装版需要自行签名，直接在手机上点开 IPA 无法安装。可以先下载 [iOS 离线中文指南](https://github.com/linkjiang7/video-processing/releases/download/v1.0.0-beta.1/YingXia-Guide.html)查看截图和实况样片。将电脑生成的同名 JPG 与 MOV 一起传到「文件」，再用「导入已有配对」预览并保存。
+**在 iPhone 上使用**　试装版需要自行签名，直接在手机上点开 IPA 无法安装。可以先下载 [iOS 离线中文指南](https://github.com/linkjiang7/video-processing/releases/download/all-v1.1.3/YingXia-iPhone-Guide.html)查看截图和实况样片。将电脑生成的同名 JPG 与 MOV 一起传到「文件」，再用「导入已有配对」预览并保存。
 
 <p align="center"><img src="windows/docs/home.png" width="820" alt="映匣 Windows 版首页，包含实况照片、图片、视频与音频工具"></p>
 
 ## iPhone 与 iPad 版的 13 项工具
 
-两个平台支持的输出格式有所不同。例如 Windows 支持将音频导出为 MP3，iPhone 与 iPad 版支持以下格式。
+四种版本支持的输出格式有所不同。例如 Windows 支持将音频导出为 MP3，iPhone 与 iPad 版支持以下格式。
 
 | 类别 | 工具 | 导出与设置 |
 | --- | --- | --- |

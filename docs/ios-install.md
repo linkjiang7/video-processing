@@ -25,6 +25,15 @@
 
 **如果提示撤销已有证书，请先取消。** 其他应用可能仍在使用这些证书。不要向他人发送密码、验证码、证书或配对文件。
 
+### 怎样续签
+
+[Apple 免费个人团队的描述文件有效期为 7 天](https://developer.apple.com/cn/help/account/basics/about-your-developer-account/)。建议在签名后的第 6 天续签。使用其他团队时以实际描述文件的有效期为准。
+
+1. 先把需要保留的成品存到相册或「文件」。保留手机上的映匣。
+2. 用数据线重新连接并解锁手机，在 iloader 里选择同一台设备和上次签名时用的 Apple 账户。
+3. 再点一次「导入 IPA」，选择同一个 `YingXia-Test.ipa`，等签名、安装完成后打开映匣核对。「刷新设备」只更新设备列表。
+4. 若已过期打不开，仍可按上面的步骤重新签名。出现证书冲突时先停止，不要随意撤销证书或卸载应用。
+
 ## 使用 Mac 和 Xcode
 
 下载源码并解压，打开 `YingXia.xcodeproj`，选择方案 `YingXia`。在 Signing & Capabilities 选自己的 Team，保留自动管理签名。为自己的试装版选择一个独立、可用的 Bundle Identifier，选择连接的 iPhone 后按 ⌘R。也可以选择 iPhone 模拟器运行。[Apple 真机与模拟器运行说明](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices)

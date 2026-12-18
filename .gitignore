@@ -20,3 +20,26 @@ xcuserdata/
 .build/
 __pycache__/
 *.pyc
+
+# Android build tools, keystores and private local state
+/signing/
+/toolchain/
+/apk-build/
+*.apk
+*.idsig
+*.jks
+*.keystore
+*.dpapi
+*.pfx
+*.provisionprofile
+*.mobileconfig
+*.mobiledevicepairing
+local.properties
+
+# Offline Web dependencies, bundles and generated test media
+node_modules/
+/portable/offline.html
+/portable/testworker.html
+/portable/scan.html
+/portable/exports/
+/portable/results/
