@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// Coordinates refer to the displayed, upright frame. The origin is the top left.
 /// Brush radii are fractions of the shorter side. Video intervals exclude the end.
