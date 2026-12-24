@@ -18,6 +18,12 @@
 		0A4A20EEBBC1DBB9E588204B = { isa = PBXBuildFile; fileRef = EC808E221E9D648CA2F079B7; };
 		E509A823B9598B419254D479 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Library.swift"; sourceTree = "<group>"; };
 		30753AC4125A4774F2C05124 = { isa = PBXBuildFile; fileRef = E509A823B9598B419254D479; };
+		37D28C399597E3DAC62120F8 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RepairPixels.swift"; sourceTree = "<group>"; };
+		130704B175126167304DBAF4 = { isa = PBXBuildFile; fileRef = 37D28C399597E3DAC62120F8; };
+		87BFFC96A13F0EC9A5A04201 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RepairPanel.swift"; sourceTree = "<group>"; };
+		E1CD6112552ED0BEC84EDBE2 = { isa = PBXBuildFile; fileRef = 87BFFC96A13F0EC9A5A04201; };
+		316793DA6E8E3FDC8C906339 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RepairMask.swift"; sourceTree = "<group>"; };
+		CF0F94DD443C90A18B407650 = { isa = PBXBuildFile; fileRef = 316793DA6E8E3FDC8C906339; };
 		31E04FE8BC027EF8B6831B00 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Model.swift"; sourceTree = "<group>"; };
 		1FFE0508524A6C7B88DF27E3 = { isa = PBXBuildFile; fileRef = 31E04FE8BC027EF8B6831B00; };
 		B64EC8CC9E9F6D855B5160BF = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "OptionsPanel.swift"; sourceTree = "<group>"; };
@@ -40,9 +46,9 @@
 		DAA5745F3B66134DAD92A442 = { isa = PBXBuildFile; fileRef = F60074F1DFB01B766EEEDBAE; };
 		13D9D63DC3246D5E57F55BCA = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "YingXiaApp.swift"; sourceTree = "<group>"; };
 		66F60778B1EB89CCEC66A03A = { isa = PBXBuildFile; fileRef = 13D9D63DC3246D5E57F55BCA; };
-		2900E1A17E8D6ABCD6F3E6C3 = { isa = PBXGroup; children = ( 5B04B2273026590A440D27C9, 906BC243ECC36641680A9A73, 1C63F28AC8B0BD7724C1B2BB, CEAE9AF72574FAA77FCAF266, 7A4C226EDBA20D1ACDAA36E9, EC808E221E9D648CA2F079B7, E509A823B9598B419254D479, 31E04FE8BC027EF8B6831B00, B64EC8CC9E9F6D855B5160BF, 28DDF1AF7DBB75E111EE13BE, 3F89BC228C3EBC0D4FF2101B, CE0AB43A5826085843626F90, 001A47C53AA0680D4A93611B, 638CC4A7CDE8777EA15FD0EA, 79EDADF2056120226DE626CE, A0855CC229B2582262D26B91, F60074F1DFB01B766EEEDBAE, 13D9D63DC3246D5E57F55BCA, ); path = YingXia; sourceTree = "<group>"; };
+		2900E1A17E8D6ABCD6F3E6C3 = { isa = PBXGroup; children = ( 5B04B2273026590A440D27C9, 906BC243ECC36641680A9A73, 1C63F28AC8B0BD7724C1B2BB, CEAE9AF72574FAA77FCAF266, 7A4C226EDBA20D1ACDAA36E9, EC808E221E9D648CA2F079B7, E509A823B9598B419254D479, 31E04FE8BC027EF8B6831B00, 316793DA6E8E3FDC8C906339, 87BFFC96A13F0EC9A5A04201, 37D28C399597E3DAC62120F8, B64EC8CC9E9F6D855B5160BF, 28DDF1AF7DBB75E111EE13BE, 3F89BC228C3EBC0D4FF2101B, CE0AB43A5826085843626F90, 001A47C53AA0680D4A93611B, 638CC4A7CDE8777EA15FD0EA, 79EDADF2056120226DE626CE, A0855CC229B2582262D26B91, F60074F1DFB01B766EEEDBAE, 13D9D63DC3246D5E57F55BCA, ); path = YingXia; sourceTree = "<group>"; };
 		CE91A1CF48F67866ADF052B9 = { isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = YingXia.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		93AEA4EF3EC0A83D541B87BE = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = ( 2253413EF56515E3CC564939, 5B68BF4D43F6FE434228DE74, 0902C06D2F28C1BA23664C1C, E1A46F99BFE2B47D70D1CF3B, 0A4A20EEBBC1DBB9E588204B, 30753AC4125A4774F2C05124, 1FFE0508524A6C7B88DF27E3, 7DACD78958C03F77296F2AF5, 32D0D645E441E880838475E4, 03500CBF1650014EE8AA75D6, 6FF07ACE75ED9B89E54DB11B, 9CC9F5EB836329322C30F3C5, 31D27ACF6F439C1DF63B9CEB, 3E37B199BC283F1068F6FF2A, DAA5745F3B66134DAD92A442, 66F60778B1EB89CCEC66A03A, ); runOnlyForDeploymentPostprocessing = 0; };
+		93AEA4EF3EC0A83D541B87BE = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = ( 2253413EF56515E3CC564939, 5B68BF4D43F6FE434228DE74, 0902C06D2F28C1BA23664C1C, E1A46F99BFE2B47D70D1CF3B, 0A4A20EEBBC1DBB9E588204B, 30753AC4125A4774F2C05124, 1FFE0508524A6C7B88DF27E3, CF0F94DD443C90A18B407650, E1CD6112552ED0BEC84EDBE2, 130704B175126167304DBAF4, 7DACD78958C03F77296F2AF5, 32D0D645E441E880838475E4, 03500CBF1650014EE8AA75D6, 6FF07ACE75ED9B89E54DB11B, 9CC9F5EB836329322C30F3C5, 31D27ACF6F439C1DF63B9CEB, 3E37B199BC283F1068F6FF2A, DAA5745F3B66134DAD92A442, 66F60778B1EB89CCEC66A03A, ); runOnlyForDeploymentPostprocessing = 0; };
 		960DB63E5FD4B4CF12B4552B = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = ( ); runOnlyForDeploymentPostprocessing = 0; };
 		586F30867E5312573B028AE3 = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = ( D342E9FE9EF397F053384835, 15616BE5E77A6A1729B095A9, E1DFB0E9E67E0723F1CE3EFA, C189838C0523ACEF08F8E57B, 4B808EC6583AA1E35A7BED1F, 70B668A328DC777A208D8AE3, B4D3A30B8E13C147A01FB1BB, 1D0B6534A2EAD9333B931F05, 222F0DBFFE5EB23DCD3FD16F, ECEEA0346EA710E5EAA22643, ); runOnlyForDeploymentPostprocessing = 0; };
 		281D848B6F852AE5DB385D9F = { isa = PBXNativeTarget; buildConfigurationList = 58732FFEBE2370ECC8C669E6; buildPhases = ( 93AEA4EF3EC0A83D541B87BE, 960DB63E5FD4B4CF12B4552B, 586F30867E5312573B028AE3, ); buildRules = (); dependencies = ( ); name = YingXia; productName = YingXia; productReference = CE91A1CF48F67866ADF052B9; productType = "com.apple.product-type.application"; };
@@ -103,7 +109,7 @@
 			ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon";
 			EXCLUDED_SOURCE_FILE_NAMES = "android-*.jpg android-*.mov desktop-*.jpg desktop-*.mov";
 			CODE_SIGN_STYLE = "Automatic";
-			CURRENT_PROJECT_VERSION = "1";
+			CURRENT_PROJECT_VERSION = "120";
 			GENERATE_INFOPLIST_FILE = "YES";
 			INFOPLIST_KEY_CFBundleDisplayName = "映匣";
 			INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.photography";
@@ -114,7 +120,7 @@
 			INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 			INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 			LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @loader_path/Frameworks";
-			MARKETING_VERSION = "1.0.0";
+			MARKETING_VERSION = "1.2.0";
 			PRODUCT_BUNDLE_IDENTIFIER = "com.linkjiang7.yingxia";
 			PRODUCT_NAME = "$(TARGET_NAME)";
 			SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -125,7 +131,7 @@
 			ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon";
 			EXCLUDED_SOURCE_FILE_NAMES = "android-*.jpg android-*.mov desktop-*.jpg desktop-*.mov";
 			CODE_SIGN_STYLE = "Automatic";
-			CURRENT_PROJECT_VERSION = "1";
+			CURRENT_PROJECT_VERSION = "120";
 			GENERATE_INFOPLIST_FILE = "YES";
 			INFOPLIST_KEY_CFBundleDisplayName = "映匣";
 			INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.photography";
@@ -136,7 +142,7 @@
 			INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 			INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 			LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @loader_path/Frameworks";
-			MARKETING_VERSION = "1.0.0";
+			MARKETING_VERSION = "1.2.0";
 			PRODUCT_BUNDLE_IDENTIFIER = "com.linkjiang7.yingxia";
 			PRODUCT_NAME = "$(TARGET_NAME)";
 			SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -147,10 +153,10 @@
 		18B353BEE6F7E3DAA8B605E0 = { isa = XCBuildConfiguration; buildSettings = {
 			BUNDLE_LOADER = "$(TEST_HOST)";
 			CODE_SIGN_STYLE = "Automatic";
-			CURRENT_PROJECT_VERSION = "1";
+			CURRENT_PROJECT_VERSION = "120";
 			GENERATE_INFOPLIST_FILE = "YES";
 			LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @loader_path/Frameworks";
-			MARKETING_VERSION = "1.0.0";
+			MARKETING_VERSION = "1.2.0";
 			PRODUCT_BUNDLE_IDENTIFIER = "com.linkjiang7.yingxia.tests";
 			PRODUCT_NAME = "$(TARGET_NAME)";
 			SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -161,10 +167,10 @@
 		E37CD34AFEE30340072F0DC6 = { isa = XCBuildConfiguration; buildSettings = {
 			BUNDLE_LOADER = "$(TEST_HOST)";
 			CODE_SIGN_STYLE = "Automatic";
-			CURRENT_PROJECT_VERSION = "1";
+			CURRENT_PROJECT_VERSION = "120";
 			GENERATE_INFOPLIST_FILE = "YES";
 			LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @loader_path/Frameworks";
-			MARKETING_VERSION = "1.0.0";
+			MARKETING_VERSION = "1.2.0";
 			PRODUCT_BUNDLE_IDENTIFIER = "com.linkjiang7.yingxia.tests";
 			PRODUCT_NAME = "$(TARGET_NAME)";
 			SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -175,10 +181,10 @@
 		B5F6C2E5317E0FB060D0D172 = { isa = XCConfigurationList; buildConfigurations = ( 18B353BEE6F7E3DAA8B605E0, E37CD34AFEE30340072F0DC6, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 		CED12F06ECC6D503B153898F = { isa = XCBuildConfiguration; buildSettings = {
 			CODE_SIGN_STYLE = "Automatic";
-			CURRENT_PROJECT_VERSION = "1";
+			CURRENT_PROJECT_VERSION = "120";
 			GENERATE_INFOPLIST_FILE = "YES";
 			LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @loader_path/Frameworks";
-			MARKETING_VERSION = "1.0.0";
+			MARKETING_VERSION = "1.2.0";
 			PRODUCT_BUNDLE_IDENTIFIER = "com.linkjiang7.yingxia.uitests";
 			PRODUCT_NAME = "$(TARGET_NAME)";
 			SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -188,10 +194,10 @@
 		}; name = Debug; };
 		22D27EE06720C56F2BDAAF71 = { isa = XCBuildConfiguration; buildSettings = {
 			CODE_SIGN_STYLE = "Automatic";
-			CURRENT_PROJECT_VERSION = "1";
+			CURRENT_PROJECT_VERSION = "120";
 			GENERATE_INFOPLIST_FILE = "YES";
 			LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @loader_path/Frameworks";
-			MARKETING_VERSION = "1.0.0";
+			MARKETING_VERSION = "1.2.0";
 			PRODUCT_BUNDLE_IDENTIFIER = "com.linkjiang7.yingxia.uitests";
 			PRODUCT_NAME = "$(TARGET_NAME)";
 			SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";

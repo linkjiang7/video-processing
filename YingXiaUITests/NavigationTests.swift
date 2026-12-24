@@ -30,6 +30,36 @@ final class NavigationTests: XCTestCase {
 
     #if YINGXIA_CI_PHOTOS && targetEnvironment(simulator)
     @MainActor
+    func testRepairEditorDrawUndoPreviewAndExport() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-verifySyntheticRepair", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        app.launch()
+        let canvas = app.descendants(matching: .any).matching(identifier: "repair.canvas").firstMatch
+        XCTAssertTrue(canvas.waitForExistence(timeout: 60), app.debugDescription)
+        let process = app.buttons["process"]
+        XCTAssertTrue(process.waitForExistence(timeout: 10))
+        XCTAssertFalse(process.isEnabled)
+        XCTAssertGreaterThan(canvas.frame.height, 80)
+        let start = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.18))
+        let end = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.23, dy: 0.78))
+        start.press(forDuration: 0.12, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.10)
+        let enabled = NSPredicate(format: "enabled == YES")
+        let ready = XCTNSPredicateExpectation(predicate: enabled, object: process)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 10), .completed, app.debugDescription)
+        capture("RepairBox")
+        app.buttons["repair.undo"].tap()
+        XCTAssertFalse(process.isEnabled)
+        app.buttons["repair.redo"].tap()
+        XCTAssertTrue(process.isEnabled)
+        app.segmentedControls.buttons["修补预览"].tap()
+        capture("RepairPreview")
+        process.tap()
+        XCTAssertTrue(app.navigationBars["处理完成"].waitForExistence(timeout: 90), app.debugDescription)
+        capture("RepairExport")
+    }
+
+    @MainActor
     func testSavesEachPairAsOnePlayableLivePhotoInDisposableSimulator() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -67,12 +97,12 @@ final class NavigationTests: XCTestCase {
 
     @MainActor
     func testToolboxNavigationAndLiveImportMode() throws {
-        verifyTools(["视频转实况", "图片格式转换", "图片压缩", "清除 EXIF", "长图拼接"])
+        verifyTools(["视频转实况", "图片格式转换", "图片压缩", "清除 EXIF", "图片去水印", "长图拼接"])
     }
 
     @MainActor
     func testVideoToolNavigation() throws {
-        verifyTools(["视频倒放", "视频转 GIF", "提取音频", "镜像与旋转", "视频变速", "视频压缩"], category: "视频")
+        verifyTools(["视频去水印", "视频倒放", "视频转 GIF", "提取音频", "镜像与旋转", "视频变速", "视频压缩"], category: "视频")
     }
 
     @MainActor

@@ -2,9 +2,61 @@ import Foundation
 
 @main
 enum CoreChecks {
+    static func repairChecks() throws {
+        let box = RepairRegion(rect: CGRect(x: 0, y: 0, width: 0.4, height: 0.4), end: 2)
+        let intersection = RepairRegion(rect: CGRect(x: 0.2, y: 0.1, width: 0.4, height: 0.3))
+        let line = RepairRegion(points: [CGPoint(x: 0.05, y: 0.95), CGPoint(x: 0.95, y: 0.05)], radius: 0.04)
+        let list = [box, intersection, line]
+        try RepairRegion.validate(list, duration: nil)
+        guard let (a, b) = box.split(at: 1) else { fatalError("A middle frame must split the box") }
+        precondition(a.id != b.id && a.active(at: 0) && a.active(at: 0.999) && !b.active(at: 0.999))
+        precondition(!a.active(at: 1) && b.active(at: 1) && !b.active(at: 2))
+        precondition(a.split(at: 0) == nil && a.split(at: 1) == nil)
+        var options = Settings(tool: .repairVideo, duration: 2)
+        precondition((try? options.validate(.repairVideo, duration: 2)) == nil)
+        options.repairs = [a, b]
+        try options.validate(.repairVideo, duration: 2)
+        for bad in [[line], [RepairRegion(rect: .zero, end: 2)], [box, intersection],
+                    [RepairRegion(rect: box.rect, start: -1, end: 1)],
+                    [RepairRegion(rect: box.rect, start: 1, end: 3)],
+                    [RepairRegion(rect: box.rect, start: .nan, end: 1)], Array(repeating: box, count: 13)] {
+            precondition((try? RepairRegion.validate(bad, duration: 2)) == nil)
+        }
+        for bad in [RepairRegion(rect: CGRect(x: 0, y: 0, width: 1, height: 1)),
+                    RepairRegion(rect: CGRect(x: 0, y: 0, width: -1, height: 1)),
+                    RepairRegion(rect: CGRect(x: 0.9, y: 0, width: 0.4, height: 1)),
+                    RepairRegion(points: [.zero], radius: .infinity),
+                    RepairRegion(points: [CGPoint(x: CGFloat.nan, y: 0)], radius: 0.03)] {
+            precondition((try? RepairMask(width: 20, height: 16, regions: [bad])) == nil)
+        }
+
+        // A vertical/horizontal overlap, a corner, and a one-pixel diagonal.
+        // Padding bytes must survive all three formats and repeated frames.
+        let plan = try RepairMask(width: 10, height: 10, regions: list)
+        for components in [1, 2, 4] {
+            let stride = components * 10 + 7
+            var clean = [UInt8](repeating: 251, count: 10 * stride)
+            for y in 0..<10 {
+                for x in 0..<10 {
+                    for c in 0..<components { clean[y * stride + x * components + c] = UInt8(37 + 29 * c) }
+                }
+            }
+            var stamped = clean
+            for y in 0..<10 {
+                for x in 0..<10 where (x < 4 && y < 4) || (x < 6 && x >= 2 && y >= 1 && y < 4) || x + y == 9 {
+                    for c in 0..<components { stamped[y * stride + x * components + c] = 255 }
+                }
+            }
+            try stamped.withUnsafeMutableBytes { try plan.apply(to: $0, stride: stride, channels: components) }
+            precondition(stamped == clean)
+        }
+    }
+
     static func main() throws {
-        precondition(Tool.allCases.count == 13)
-        precondition(Tool.allCases.filter { $0.category == .video }.count == 7)
+        precondition(Tool.allCases.count == 15)
+        precondition(Tool.allCases.filter { $0.category == .video }.count == 8)
+        precondition(Tool.allCases.filter { $0.matches("去水印", in: .all) } == [.repairImage, .repairVideo])
+        try repairChecks()
         precondition(Tool.allCases.filter { $0.matches("隐私", in: .all) } == [.privacy])
         precondition(Tool.allCases.filter { $0.matches("gif", in: .all) } == [.gif])
         precondition(clockString(59.999) == "01:00.00")
@@ -98,6 +150,6 @@ enum CoreChecks {
                                 targetMB: 1, originalVideoRate: 5_000_000)
             fatalError("Impossible target should be rejected")
         } catch is MediaError {}
-        print("OK: 13 tools, \(cases) timing and range cases, format limits and compression retries")
+        print("OK: 15 tools, repair masks and time segments, \(cases) timing and range cases, format limits and compression retries")
     }
 }

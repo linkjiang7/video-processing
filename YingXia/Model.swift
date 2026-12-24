@@ -18,7 +18,9 @@ enum Tool: String, CaseIterable, Identifiable, Sendable {
     case convert = "图片格式转换"
     case shrink = "图片压缩"
     case privacy = "清除 EXIF"
+    case repairImage = "图片去水印"
     case stitch = "长图拼接"
+    case repairVideo = "视频去水印"
     case reverse = "视频倒放"
     case gif = "视频转 GIF"
     case extract = "提取音频"
@@ -29,9 +31,10 @@ enum Tool: String, CaseIterable, Identifiable, Sendable {
     case trim = "音频裁剪"
 
     var id: Self { self }
+    var repairs: Bool { self == .repairImage || self == .repairVideo }
     var category: Category {
         switch self {
-        case .convert, .shrink, .privacy, .stitch: return .image
+        case .convert, .shrink, .privacy, .stitch, .repairImage: return .image
         case .audio, .trim: return .audio
         default: return .video
         }
@@ -42,6 +45,8 @@ enum Tool: String, CaseIterable, Identifiable, Sendable {
         case .convert: return "photo.on.rectangle.angled"
         case .shrink: return "arrow.down.right.and.arrow.up.left"
         case .privacy: return "lock.shield"
+        case .repairImage: return "eraser"
+        case .repairVideo: return "wand.and.stars"
         case .stitch: return "rectangle.split.3x1"
         case .reverse: return "backward.end"
         case .gif: return "photo.stack"
@@ -59,6 +64,8 @@ enum Tool: String, CaseIterable, Identifiable, Sendable {
         case .convert: return "JPG、PNG、HEIC、TIFF"
         case .shrink: return "按 KB 或画质导出"
         case .privacy: return "移除定位与拍摄信息"
+        case .repairImage: return "框选或用画笔局部修补"
+        case .repairVideo: return "框选角标，支持分段换位"
         case .stitch: return "横向或竖向排列"
         case .reverse: return "倒序播放画面和声音"
         case .gif: return "截取片段，生成动图"
@@ -101,6 +108,7 @@ struct Settings: Sendable {
     var spacing = 0
     var gifFPS = 10
     var gifEdge = 480
+    var repairs: [RepairRegion] = []
     var horizontal = false
     var transparent = false
     var loop = true
@@ -111,6 +119,7 @@ struct Settings: Sendable {
     init() {}
 
     init(tool: Tool, duration: Double) {
+        if tool == .repairImage { imageFormat = "png"; quality = 0.97 }
         if tool == .videozip { videoEdge = 1280 }
         if tool == .live { videoEdge = 1920 }
         end = min(duration, tool == .live ? 3 : (tool == .gif ? 5 : duration))
@@ -136,6 +145,9 @@ struct Settings: Sendable {
     }
 
     func validate(_ tool: Tool, duration: Double) throws {
+        if tool.repairs {
+            try RepairRegion.validate(repairs, duration: tool == .repairVideo ? duration : nil)
+        }
         guard tool.category != .image else { return }
         guard duration.isFinite, start >= 0, end.isFinite, end <= duration + 0.001,
               end - start >= 0.0999 else { throw MediaError("片段至少需要 0.1 秒，请调整起止时间。") }

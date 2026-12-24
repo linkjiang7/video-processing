@@ -249,3 +249,58 @@ final class ImageTests: XCTestCase {
         XCTAssertEqual(duration, 1, accuracy: 0.01)
     }
 }
+
+extension ImageTests {
+    func testRepairRemovesCornerAndBrushPreservingTransparencyAndOriginal() async throws {
+        let canvas = try ImageEngine.canvas(width: 100, height: 100, alpha: true)
+        let bytes = try XCTUnwrap(canvas.data).assumingMemoryBound(to: UInt8.self)
+        for y in 0..<100 {
+            for x in 0..<100 {
+                let p = bytes.advanced(by: y * canvas.bytesPerRow + 4 * x)
+                let mark = (x < 12 && y < 10) || ((30..<72).contains(x) && (49...50).contains(y))
+                p[0] = mark ? 255 : 0
+                p[1] = 0
+                p[2] = mark ? 0 : 128
+                p[3] = mark ? 255 : 128
+            }
+        }
+        let input = folder.appendingPathComponent("stamp.png")
+        try ImageEngine.write(XCTUnwrap(canvas.makeImage()), ext: "png", quality: 1, to: input)
+        let sourceBytes = try Data(contentsOf: input)
+        var options = Settings(tool: .repairImage, duration: 0)
+        options.repairs = [
+            RepairRegion(rect: CGRect(x: 0, y: 0, width: 0.14, height: 0.12)),
+            RepairRegion(points: [CGPoint(x: 0.30, y: 0.50), CGPoint(x: 0.72, y: 0.50)], radius: 0.04)
+        ]
+        let file = try await render(.repairImage, [input], options)
+        XCTAssertEqual(file.pathExtension, "png")
+        let decoded = try ImageEngine.Photo(file).decode(edge: 0)
+        XCTAssertEqual([decoded.width, decoded.height], [100, 100])
+        let output = try ImageEngine.canvas(width: 100, height: 100, alpha: true)
+        output.draw(decoded, in: CGRect(x: 0, y: 0, width: 100, height: 100))
+        let pixels = try XCTUnwrap(output.data).assumingMemoryBound(to: UInt8.self)
+        for (x, y) in [(0,0), (11,9), (30,49), (51,50), (71,50), (78,95)] {
+            let p = pixels.advanced(by: y * output.bytesPerRow + x * 4)
+            XCTAssertLessThan(p[0], 2)
+            XCTAssertGreaterThan(p[2], 125)
+            XCTAssertEqual(Int(p[3]), 128, accuracy: 1)
+        }
+        XCTAssertEqual(try Data(contentsOf: input), sourceBytes)
+    }
+
+    func testRepairUsesEXIFOrientationAndRejectsEmptySelection() async throws {
+        let input = try still(orientation: 6)
+        var options = Settings(tool: .repairImage, duration: 0)
+        do {
+            _ = try await render(.repairImage, [input], options)
+            XCTFail("An empty mask must not export a file.")
+        } catch is MediaError {}
+        options.imageFormat = "jpg"
+        options.repairs = [RepairRegion(rect: CGRect(x: 0.5, y: 0.1, width: 0.3, height: 0.15))]
+        let file = try await render(.repairImage, [input], options)
+        let output = try ImageEngine.Photo(file)
+        XCTAssertTrue(output.isJPEG)
+        XCTAssertEqual([output.width, output.height], [64, 96])
+        XCTAssertNil(output.info[kCGImagePropertyGPSDictionary])
+    }
+}

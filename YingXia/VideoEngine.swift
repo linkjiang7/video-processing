@@ -17,6 +17,9 @@ enum VideoEngine {
         guard let source = try await asset.loadTracks(withMediaType: .video).first else {
             throw MediaError("文件里没有可以处理的视频轨道。")
         }
+        if job.tool == .repairVideo {
+            try RepairRegion.validate(options.repairs, duration: options.end)
+        }
         let request = CMTimeRange(
             start: CMTime(seconds: options.start, preferredTimescale: 60_000),
             end: CMTime(seconds: options.end, preferredTimescale: 60_000)
@@ -130,6 +133,8 @@ struct VideoPlan {
     let reverse: Bool
     let pitch: AVAudioTimePitchAlgorithm
     let budget: VideoBudget
+    let repairs: [RepairRegion]
+    let sourceStart: Double
 
     init(job: Job, source: AVAssetTrack, audio: AVAssetTrack?, clip: CMTimeRange) async throws {
         let options = job.options
@@ -209,6 +214,8 @@ struct VideoPlan {
         self.duration = renderTime
         self.timing = timing
         self.reverse = job.tool == .reverse
+        self.repairs = job.tool == .repairVideo ? options.repairs : []
+        self.sourceStart = clip.start.seconds
         self.pitch = job.tool == .speed && !options.keepPitch ? .varispeed : .spectral
 
         let inputRate = (try? await source.load(.estimatedDataRate)) ?? 0

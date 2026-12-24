@@ -248,3 +248,49 @@ final class VideoTests: XCTestCase {
         XCTAssertEqual(names.sorted(), [input.lastPathComponent, retry[0].lastPathComponent].sorted())
     }
 }
+
+extension VideoTests {
+    func testRepairMovesAtExactFrameAndKeepsAudio() async throws {
+        let input = try await VideoFixture.make(in: makeFolder(), sound: true, moveStripe: true)
+        let sourceBytes = try Data(contentsOf: input)
+        let first = RepairRegion(rect: CGRect(x: 0, y: 0, width: 0.20, height: 1), end: 2)
+        var (left, right) = try XCTUnwrap(first.split(at: 1))
+        right.rect.origin.x = 0.8
+        let files = try await encode(.repairVideo, input: input) { $0.repairs = [left, right] }
+        XCTAssertEqual(files.map(\.pathExtension), ["mp4"])
+        let movie = AVURLAsset(url: files[0])
+        let duration = try await movie.load(.duration)
+        XCTAssertEqual(duration.seconds, 2, accuracy: 0.035)
+        let sound = try await movie.loadTracks(withMediaType: .audio)
+        XCTAssertEqual(sound.count, 1)
+        try await checkTone(files[0], duration: 2, rate: 1, keepPitch: true)
+        for index in [0, 12, 29, 30, 31, 58, 59] {
+            let t = Double(index) / 30
+            let original = try await image(input, at: t)
+            try checkColor(original, channel: 1, x: index < 30 ? 5 : 75)
+            let repaired = try await image(files[0], at: t)
+            for column in [5, 40, 75] {
+                try checkColor(repaired, channel: index < 30 ? 0 : 2, x: column)
+            }
+        }
+        XCTAssertEqual(try Data(contentsOf: input), sourceBytes)
+    }
+
+    func testRepairPortraitUsesUprightCoordinatesOnlyDuringInterval() async throws {
+        let input = try await VideoFixture.make(in: makeFolder(), sound: true, portrait: true)
+        let files = try await encode(.repairVideo, input: input) {
+            $0.mute = true
+            $0.repairs = [RepairRegion(rect: CGRect(x: 0, y: 0, width: 1, height: 0.2), start: 0.5, end: 1)]
+        }
+        let movie = AVURLAsset(url: files[0])
+        let sound = try await movie.loadTracks(withMediaType: .audio)
+        XCTAssertTrue(sound.isEmpty)
+        for tick in [14, 15, 29, 30, 50] {
+            let frame = try await image(files[0], at: Double(tick) / 30)
+            XCTAssertEqual([frame.width, frame.height], [96, 160])
+            let top = try XCTUnwrap(frame.cropping(to: CGRect(x: 12, y: 4, width: 72, height: 14)))
+            try checkColor(top, channel: (15..<30).contains(tick) ? 0 : 1)
+            try checkColor(frame, channel: tick < 30 ? 0 : 2)
+        }
+    }
+}

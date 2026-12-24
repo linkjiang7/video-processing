@@ -9,6 +9,8 @@ struct YingXiaApp: App {
             #if YINGXIA_CI_PHOTOS && targetEnvironment(simulator)
             if ProcessInfo.processInfo.arguments.contains("-verifySyntheticPhoto") {
                 SimulatorPhotoTest()
+            } else if ProcessInfo.processInfo.arguments.contains("-verifySyntheticRepair") {
+                NavigationStack { Editor(tool: .repairVideo) }.environmentObject(history).tint(Color.ink)
             } else {
                 Home().environmentObject(history).tint(Color.ink)
             }

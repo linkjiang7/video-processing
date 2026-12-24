@@ -19,6 +19,10 @@ enum ImageEngine {
         switch job.tool {
         case .convert:
             ext = options.imageFormat.lowercased()
+        case .repairImage:
+            try RepairRegion.validate(options.repairs, duration: nil)
+            ext = options.imageFormat.lowercased()
+            guard ["png", "jpg"].contains(ext) else { throw MediaError("请选择 PNG 或 JPG。") }
         case .shrink:
             ext = "jpg"
         case .privacy:
@@ -54,6 +58,15 @@ enum ImageEngine {
                 switch job.tool {
                 case .privacy:
                     try removeMetadata(first, options, ext: ext, to: scratch, progress: progress)
+                case .repairImage:
+                    let input = try Photo(first)
+                    let pixels = try autoreleasepool {
+                        let source = try input.decode(edge: options.imageEdge)
+                        progress(0.15)
+                        return try RepairPixels.render(source, regions: options.repairs, alpha: ext == "png")
+                    }
+                    progress(0.88)
+                    try write(pixels, ext: ext, quality: options.quality, to: scratch)
                 case .stitch:
                     let canvas = try stitch(job, progress: progress)
                     try write(canvas, ext: ext, quality: options.quality, to: scratch)

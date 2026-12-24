@@ -9,9 +9,19 @@ struct OptionsPanel: View {
     @FocusState private var editingSize: Bool
 
     var body: some View {
-        if tool.category != .image && tool != .audio { timeline }
+        if tool.category != .image && tool != .audio && !tool.repairs { timeline }
         switch tool {
-        case .convert, .shrink, .stitch, .privacy: image
+        case .convert, .shrink, .stitch, .privacy, .repairImage: image
+        case .repairVideo:
+            Section("视频输出") {
+                Toggle("保留原声", isOn: Binding(get: { !options.mute }, set: { options.mute = !$0 }))
+                Picker("最长边", selection: $options.videoEdge) {
+                    Text("原尺寸（最多 3840 px）").tag(0)
+                    Text("1920 px").tag(1920)
+                    Text("1280 px").tag(1280)
+                }
+                Text("保留完整视频，只有选定时段会被修补。").font(.footnote).foregroundStyle(.secondary)
+            }
         case .extract, .trim, .audio: audio
         case .gif: animation
         default: video
@@ -82,7 +92,7 @@ struct OptionsPanel: View {
                 Stepper("间距  \(options.spacing) 像素", value: $options.spacing, in: 0...200, step: 2)
                 Toggle("透明背景（PNG）", isOn: $options.transparent)
             }
-            if tool == .convert || (tool == .stitch && !options.transparent) {
+            if tool == .convert || tool == .repairImage || (tool == .stitch && !options.transparent) {
                 Picker("输出格式", selection: $options.imageFormat) {
                     Text("JPG").tag("jpg")
                     Text("PNG").tag("png")

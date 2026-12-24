@@ -207,11 +207,11 @@ enum Processor {
             } else {
                 try options.validate(tool, duration: selection.duration)
                 switch tool {
-                case .convert, .shrink, .stitch, .privacy, .gif:
+                case .convert, .shrink, .stitch, .privacy, .gif, .repairImage:
                     files = try await ImageEngine.run(job, progress: progress)
                 case .audio, .trim, .extract:
                     files = try await AudioEngine.run(job, progress: progress)
-                case .live, .reverse, .rotate, .speed, .videozip:
+                case .live, .reverse, .rotate, .speed, .videozip, .repairVideo:
                     files = try await VideoEngine.run(job, progress: progress)
                 }
             }

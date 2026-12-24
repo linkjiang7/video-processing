@@ -43,6 +43,10 @@ struct Editor: View {
                 .listRowBackground(Color.clear)
             }
             if let selection {
+                if tool.repairs {
+                    RepairPanel(url: selection.urls[0], duration: selection.duration, options: $options)
+                        .id(selection.urls[0])
+                }
                 sourceSection(selection)
                 if !pair {
                     OptionsPanel(tool: tool, options: $options, duration: selection.duration,
@@ -59,6 +63,17 @@ struct Editor: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if busy || selection != nil { controlBar }
         }
+        #if YINGXIA_CI_PHOTOS && targetEnvironment(simulator)
+        .task {
+            guard tool == .repairVideo, selection == nil,
+                  ProcessInfo.processInfo.arguments.contains("-verifySyntheticRepair") else { return }
+            do {
+                let scratch = try Workspace.makeFolder()
+                let movie = try await VideoFixture.make(in: scratch, moveStripe: true)
+                load(files: [movie])
+            } catch { show(error) }
+        }
+        #endif
         .onChange(of: pair) { reset() }
         .onChange(of: picked) { _, items in
             if !items.isEmpty { picked = []; load(items: items) }
@@ -123,6 +138,7 @@ struct Editor: View {
     }
     private var note: String {
         if pair { return "将电脑导出的实况 ZIP 存到「文件」并轻点解压。打开文件夹，同时选中 JPG 和 MOV。" }
+        if tool.repairs { return "请仅处理自己拥有或已获授权的素材。适合简单背景上的小水印，复杂纹理可能留痕。结果会另存，原文件不受影响。" }
         if tool == .privacy { return "导出副本会移除定位、相机和拍摄时间等元数据。请另行检查画面中的人脸、地址和文字。" }
         if tool == .live { return "截取 0.5 至 3 秒，选择静态封面。生成后可长按预览，确认后存入相册。" }
         if tool == .stitch { return "导入后可以调整顺序、方向和图片间距。" }
@@ -148,7 +164,7 @@ struct Editor: View {
                     }.buttonStyle(.borderless)
                 }
             } else {
-                if isImage || pair {
+                if !tool.repairs && (isImage || pair) {
                     StillPreview(url: source.urls[0], edge: 1080)
                         .frame(maxWidth: .infinity, minHeight: 120, maxHeight: 248)
                 } else if let player {
@@ -191,6 +207,7 @@ struct Editor: View {
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent).controlSize(.large)
+                .disabled(tool.repairs && options.repairs.isEmpty)
                 .accessibilityIdentifier("process")
             }
         }
@@ -208,7 +225,7 @@ struct Editor: View {
                 if Task.isCancelled { Workspace.discard(loaded.folder); return }
                 selection = loaded
                 options = Settings(tool: tool, duration: loaded.duration)
-                if loaded.duration > 0 {
+                if loaded.duration > 0 && !tool.repairs {
                     player = AVPlayer(url: loaded.urls[0])
                     if tool == .live { seek(options.cover) }
                 }
