@@ -96,6 +96,7 @@ class Workspace:
             items=[self.sources[i][:2] for i in ids]
             if any(i['kind']!=media.TYPES[kind] for _,i in items):raise ValueError('请添加正确类型的素材')
             if kind=='stitch' and len(items)<2:raise ValueError('拼接至少需要 2 张图片')
+            if kind in ('repairImage','repairVideo') and len(items)!=1:raise ValueError('去水印每次处理一个文件')
             groups=[items] if kind=='stitch' else [[i] for i in items]
             key=token()
             job=dict(id=key,tool=kind,title=media.TOOLS[kind],name=items[0][1]['name'],count=len(items),

@@ -89,7 +89,7 @@ def run(ws,remote=False):
             assert p.locator('.historyitem').count()==13
             click('[data-view=grid]');p.locator('#search').fill('格式');assert p.locator('.card').count()==2
             click('[data-view=audio]');assert p.locator('.card').count()==2
-            click('[data-view=video]');assert p.locator('.card').count()==6
+            click('[data-view=video]');assert p.locator('.card').count()==7
         print('page errors',errors)
         assert not errors
         browser.close()

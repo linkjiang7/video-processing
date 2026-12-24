@@ -24,8 +24,8 @@ def run():
   def click(q):p.locator(q).first.click()
   try:
    p.goto(src.as_uri());p.wait_for_selector('.card');shot('home')
-   print('offline home loaded, 13 tools:',p.locator('[data-tool]').count(),flush=True)
-   assert p.locator('[data-tool]').count()==13
+   print('offline home loaded, 15 tools:',p.locator('[data-tool]').count(),flush=True)
+   assert p.locator('[data-tool]').count()==15
    for k in ['live','convert','shrink','privacy','stitch','gif','extract','speed','videozip','rotate','reverse','audio','trim']:
     click('[data-tool='+k+']')
     names=[test/'照片 一个.jpg',test/'透明图.png'] if k in ('privacy','stitch','shrink') else [next((test/'成品').glob('*.heic'))] if k=='convert' else [test/'sound.wav'] if k in ('audio','trim') else [test/'样例 01.mp4']

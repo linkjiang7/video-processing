@@ -254,6 +254,25 @@ async function imageJob(tool,items,o){
   }
   return [result(await encode(canvas,o.format,95),o.format)]
  }
+ if(tool==='repairImage'){
+  const ext=o.format||'png';
+  if(!['png','jpg','webp'].includes(ext))throw Error('请选择 PNG、JPG 或 WebP');
+  pmsg(.08,'读取原图');
+  const im=await decode(file);
+  const c=pixels(im.width,im.height);
+  try{
+   const ctx=c.getContext('2d',{willReadFrequently:true});
+   ctx.drawImage(im,0,0);
+   im.close();
+   pmsg(.26,'修补选区');
+   YXRepair.apply(ctx,o.regions);
+   if(ext==='jpg'){
+    ctx.globalCompositeOperation='destination-over';ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height)
+   }
+   pmsg(.85,'保存修补图片');
+   return [result(await encode(c,ext,97),ext)]
+  }finally{im.close();c.width=c.height=1}
+ }
  const privacy=tool==='privacy';
  let ext=privacy?(['jpg','jpeg','jfif'].includes(info.ext)?'jpg':'png'):o.format;
  if(privacy&&ext==='jpg'&&info.orientation===1){
@@ -373,6 +392,16 @@ async function mediaJob(tool,item,o){
    ff([...inp(p,s,span),'-i','colors.png','-an',...clean,'-filter_complex','[0:V:0]'+fx+'[x];[x][1:v]paletteuse=dither=sierra2_4a:diff_mode=rectangle[g]','-map','[g]','-loop',o.loop?0:-1,'out.gif'],'生成 GIF',span,.38,.98);
    return [result(read('out.gif'),'gif')]
   }
+  if(tool==='repairVideo'){
+   const scale=Math.min(1,1920/Math.max(info.width,info.height));
+   const w=Math.max(2,Math.floor(info.width*scale/2)*2),h=Math.max(2,Math.floor(info.height*scale/2)*2);
+   const filters=['scale='+w+':'+h];
+   if(info.hdr)filters.push('zscale=t=linear:npl=100','format=gbrpf32le','zscale=p=bt709','tonemap=tonemap=hable:desat=0','zscale=t=bt709:m=bt709:r=tv');
+   const graph=YXRepair.videoGraph(o.regions,w,h,info.duration,filters.join(','));
+   ff([...inp(p),...clean,'-filter_complex_threads','1','-filter_complex',graph,'-map','[cleaned]',
+       ...audio,...encodeVideo(18,'veryfast'),'-movflags','+faststart','out.mp4'],'按时间段修补视频',info.duration);
+   return [result(read('out.mp4'),'mp4')]
+  }
   if(tool==='reverse')return reverseVideo(p,info,hasSound);
   const pre=[],post=[],af=[];
   let span=info.duration,edge=1920,crf=19;
@@ -408,6 +437,13 @@ onmessage=async ({data})=>{
  try{
   if(data.binary)wasm=data.binary;
   if(op==='init'){postMessage({id,answer:{image:imageExts,audio:audios,video:videos}});return}
+  if(op==='frame'){
+   const answer=await withFiles([data.file],async([p])=>{
+    ff([...inp(p,Math.max(0,Number(data.time)||0)),'-map','0:V:0','-frames:v','1','-an','-vf','scale=960:960:force_original_aspect_ratio=decrease','frame.png'],'提取预览帧');
+    return new Blob([read('frame.png')],{type:'image/png'})
+   });
+   postMessage({id,answer});return
+  }
   if(op==='inspect'){postMessage({id,answer:await examine(data.file)});return}
   const answer=items[0].info.kind==='image'?await imageJob(tool,items,options):await mediaJob(tool,items[0],options);
   if(!answer.length||answer.some(x=>!x.blob.size))throw Error('没有生成有效输出，请调整参数再试');

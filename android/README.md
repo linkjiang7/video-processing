@@ -1,4 +1,8 @@
-# 映匣 · 安卓离线版 1.1.3
+# 映匣 · 安卓离线版 1.2.0 试用版
+
+新增[图片和视频去水印](../docs/repair.md)。共 15 项工具，支持画笔、框选、撤销和按时间分段换位。APK 使用与原版相同的签名。网页触屏模拟和包内资源核对已完成，1.2.0 暂未在 iQOO 13 上实测。
+
+下方二维码和真机测试对应旧版 1.1.3。
 
 **[下载 APK](https://github.com/linkjiang7/video-processing/releases/download/all-v1.1.3/YingXia-Android.apk)**　·　[查看真机测试结果](TESTS.md)　·　[下载六份合成素材](https://github.com/linkjiang7/video-processing/releases/download/all-v1.1.3/YingXia-Android-Samples.zip)
 
@@ -17,7 +21,7 @@
 
 选择一段视频，设定最长 3 秒的片段并选好封面，点「制作实况」。完成后可以预览，点「打包下载」得到 ZIP。将 ZIP 原样传到 iPhone 的「文件」并解压，在 iPhone 版映匣中选择「导入已有配对」，同时选中配套的 JPG 和 MOV，点「验证与预览」后保存。可先用 [iQOO 13 导出的横屏和竖屏样片](../docs/live-transfer.md)试一次。
 
-配对文件以 iPhone 实况照片为目标，暂未验证 iQOO 相册是否会将配对文件直接识别成一张动态照片。请保留两份文件和原始文件名，也不要清除实况封面的 EXIF。其他 12 项工具与[单文件离线版](../portable/)共用处理代码。
+配对文件以 iPhone 实况照片为目标，暂未验证 iQOO 相册是否会将配对文件直接识别成一张动态照片。请保留两份文件和原始文件名，也不要清除实况封面的 EXIF。试用版的其他 14 项工具与[单文件离线版](../portable/)共用处理代码。
 
 ## 文件与权限
 
@@ -26,8 +30,10 @@ APK 未申请联网和全盘存储权限。通过系统文档选择器打开选�
 | 核对项 | 值 |
 | --- | --- |
 | 应用标识 | `cn.yingxia.offline` |
-| 版本 | 1.1.3（10103） |
-| APK SHA-256 | `3340f3f953b5c612a3973a2f9fdc917a8ce6db22d7cd287c926fcc881aebe4d8` |
+| 试用版 | 1.2.0（10201） |
+| 试用版 APK SHA-256 | `47cfd10ebb005356b20667205479b12263df4a6787f7d6f5b5ef5b12ae9d7fb4` |
+| 旧版 | 1.1.3（10103） |
+| 旧版 APK SHA-256 | `3340f3f953b5c612a3973a2f9fdc917a8ce6db22d7cd287c926fcc881aebe4d8` |
 | 签名证书 SHA-256 | `5daae96e3409b5d2d197b05255b678b2cf20652765710591f304ecfc43c732c2` |
 
 ## 从源码构建

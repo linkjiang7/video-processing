@@ -51,7 +51,7 @@ window.YXLocal=(()=>{
   video:['mp4','m4v','mov','mkv','avi','webm','flv','3gp','ts','mts','m2ts','mpg','mpeg','wmv'],
   audio:['mp3','wav','m4a','aac','ogg','opus','flac','wma','aiff','aif','amr','mka','webm','weba','caf','ac3','ape']
  };
- const names={live:'实况',convert:'图片转换',shrink:'图片压缩',privacy:'清除EXIF',stitch:'长图拼接',reverse:'视频倒放',gif:'动图',extract:'提取音频',rotate:'镜像旋转',speed:'变速',videozip:'视频压缩',audio:'音频转换',trim:'音频裁剪'};
+ const names={live:'实况',convert:'图片转换',shrink:'图片压缩',privacy:'清除EXIF',repairImage:'图片去水印',repairVideo:'视频去水印',stitch:'长图拼接',reverse:'视频倒放',gif:'动图',extract:'提取音频',rotate:'镜像旋转',speed:'变速',videozip:'视频压缩',audio:'音频转换',trim:'音频裁剪'};
  const quiet=()=>new Promise(r=>setTimeout(r,0));
  const busy=j=>j.status==='queued'||j.status==='running';
  function terminate(){if(worker)worker.terminate();worker=null}
@@ -132,6 +132,7 @@ window.YXLocal=(()=>{
   if(j.status==='done')j.progress=100
  }
  function submit({tool,files,options},label){
+  if(['repairImage','repairVideo'].includes(tool)&&files.length!==1)throw Error('去水印每次处理一个文件');
   const entries=files.map(id=>source.get(id));
   if(!entries.length||entries.some(x=>!x))throw Error('素材不可用，请重新选择');
   if(Object.values(jobs).filter(busy).length>=10)throw Error('有较多任务等待中，请稍后再试');
@@ -140,7 +141,7 @@ window.YXLocal=(()=>{
    status:'queued',message:'等待处理',progress:0,results:[],errors:[],
    inputBytes:inputs.reduce((a,b)=>a+b.info.size,0),folder:'请在离开前保存到设备'};
   jobs[id]=job;
-  convert(job,inputs,{...options}).catch(e=>{job.status='error';job.message=e.message});
+  convert(job,inputs,JSON.parse(JSON.stringify(options))).catch(e=>{job.status='error';job.message=e.message});
   return {id}
  }
  function cancel(id){
@@ -206,7 +207,12 @@ window.YXLocal=(()=>{
   const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=name;
   document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)
  }
- return {api,add,url:(id,thumb=false)=>{const it=source.get(id);return it?(thumb?it.preview:it.url):''},
+ async function frame(id,time){
+  const item=source.get(id);
+  if(!item)throw Error('素材已移除');
+  return request({op:'frame',file:item.file,time})
+ }
+ return {api,add,frame,url:(id,thumb=false)=>{const it=source.get(id);return it?(thumb?it.preview:it.url):''},
          download,android,blob:id=>output.get(id)?.blob,saving:()=>!!saving,
          working:()=>!!saving||Object.values(jobs).some(busy),hasResults:()=>output.size>0}
 })();

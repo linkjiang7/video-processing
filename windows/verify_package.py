@@ -15,7 +15,7 @@ from build import ROOT, FF_FILES, require_hash
 def verify_bundle(app):
     exe = CArchiveReader(str(app / "映匣.exe"))
     pyz = exe.open_embedded_archive("PYZ.pyz")
-    for name in ("main", "media", "service", "livephoto"):
+    for name in ("main", "media", "service", "livephoto", "repair"):
         code = marshal.loads(exe.extract(name)) if name == "main" else pyz.extract(name)
         source = (ROOT / "app" / (name + ".py")).read_bytes()
         compiled = compile(source, code.co_filename, "exec", dont_inherit=True, optimize=0)
@@ -34,7 +34,7 @@ def verify_bundle(app):
         if notices.testzip() or "Python/LICENSE.txt" not in notices.namelist():
             raise ValueError("第三方许可不完整")
     html = (app / "使用说明.html").read_text(encoding="utf8")
-    if html.count("<dt>") != 13 or "{{" in html:
+    if html.count("<dt>") != 15 or "{{" in html:
         raise ValueError("说明页不完整")
     print("应用代码、界面、依赖、许可和说明页检查通过")
 

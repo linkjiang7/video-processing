@@ -1,0 +1,233 @@
+"""局部修补。所有坐标均以已应用方向的可见画面为准，时间区间左闭右开。"""
+import math
+import re
+from PIL import Image, ImageDraw
+
+MAX_STROKES = 48
+MAX_BOXES = 12
+
+
+def finite(value, lo=0.0, hi=1.0):
+    if type(value) not in (int, float) or not lo <= value <= hi or not math.isfinite(value):
+        raise ValueError('选区参数无效，请重新框选')
+    return float(value)
+
+
+def regions(options, video=False):
+    items = options.get('regions')
+    limit = MAX_BOXES if video else MAX_STROKES
+    if not isinstance(items, list) or not 1 <= len(items) <= limit:
+        raise ValueError(f'请设置 1 至 {limit} 个选区')
+    for item in items:
+        if not isinstance(item, dict):
+            raise ValueError('选区无效，请重新选择')
+        yield item
+
+
+def rectangle(item, w, h):
+    if item.get('type', 'rect') != 'rect':
+        raise ValueError('请使用矩形选区')
+    x, y, dx, dy = (finite(item.get(k)) for k in ('x', 'y', 'w', 'h'))
+    if dx <= 0 or dy <= 0 or x+dx > 1.000001 or y+dy > 1.000001:
+        raise ValueError('选区超出画面，请重新框选')
+    box = (max(0, math.floor(x*w+1e-6)), max(0, math.floor(y*h+1e-6)),
+           min(w, math.ceil((x+dx)*w-1e-6)), min(h, math.ceil((y+dy)*h-1e-6)))
+    if box[0] >= box[2] or box[1] >= box[3]:
+        raise ValueError('选区过小，请重新框选')
+    return box
+
+
+def paint_mask(size, options, run):
+    w, h = size
+    mask = Image.new('L', size)
+    draw = ImageDraw.Draw(mask)
+    stroke_work = 0
+    for item in regions(options):
+        run.check()
+        if item.get('type') != 'brush':
+            x, y, right, bottom = rectangle(item, w, h)
+            draw.rectangle((x, y, right-1, bottom-1), fill=255)
+            continue
+        path = item.get('points')
+        if not isinstance(path, list) or not 1 <= len(path) <= 512:
+            raise ValueError('画笔轨迹无效，请分几笔涂抹')
+        r = max(1, math.floor(finite(item.get('radius'), .0001, .15)*min(w, h)+.5))
+        pts = []
+        for point in path:
+            if not isinstance(point, list) or len(point) != 2:
+                raise ValueError('画笔坐标无效')
+            pts.append((min(w-1, int(w*finite(point[0]))), min(h-1, int(h*finite(point[1])))))
+        # Bound the amount of work per source, including untrusted LAN requests.
+        stroke_work += len(pts)*r*r + sum(math.dist(p, q)*r for p, q in zip(pts, pts[1:]))
+        if stroke_work > 150_000_000:
+            raise ValueError('涂抹范围过大，请缩小画笔或分次修补')
+        if len(pts) > 1:
+            draw.line(pts, fill=255, width=r*2+1)
+        for x, y in pts:
+            draw.ellipse((x-r, y-r, x+r, y+r), fill=255)
+    if not mask.getbbox():
+        raise ValueError('请先在画面上标记要修补的位置')
+    if mask.histogram()[255] > 8_000_000:
+        raise ValueError('单次修补面积超过 800 万像素，请分次处理')
+    return mask
+
+
+def image(im, options, run):
+    """Interpolate from the first clean pixels along four rays of the union mask.
+    With opposing samples this reproduces a linear gradient, even on a sloped
+    background. For alpha, mix premultiplied colors and alpha independently.
+    Unmasked pixels never change. No network, additional codec, or model."""
+    w, h = im.size
+    mask = paint_mask(im.size, options, run)
+    x0, y0, x1, y1 = mask.getbbox()
+    region = mask.crop((x0, y0, x1, y1))
+    mw, mh = region.size
+    data = region.tobytes()
+    del mask, region
+    rgba = im.mode == 'RGBA'
+    pix = im.load()
+    # Cache the vertical span for each column. No second full-size pixel buffer.
+    begin, end = [-1]*mw, [-1]*mw
+    for j in range(mh):
+        if j % 12 == 0:
+            run.tick(.14+.71*j/mh, '修补选区')
+        y = y0+j
+        for match in re.finditer(b'\xff+', data[j*mw:(j+1)*mw]):
+            l, r = match.span()
+            a, b = x0+l-1, x0+r
+            left = pix[a, y] if a >= 0 else None
+            right = pix[b, y] if b < w else None
+            for i in range(l, r):
+                if i % 2048 == 0:
+                    run.check()
+                x = x0+i
+                if end[i] <= j:
+                    t = j+1
+                    while t < mh and data[t*mw+i]:
+                        t += 1
+                    begin[i], end[i] = j-1, t
+                top, bottom = begin[i]+y0, end[i]+y0
+                samples = []
+                if left is not None:
+                    samples.append((left, 1/(x-a)))
+                if right is not None:
+                    samples.append((right, 1/(b-x)))
+                if top >= 0:
+                    samples.append((pix[x, top], 1/(y-top)))
+                if bottom < h:
+                    samples.append((pix[x, bottom], 1/(bottom-y)))
+                if not samples:
+                    raise ValueError('选区缺少可参考的背景，请缩小选区')
+                weight = alpha = red = green = blue = 0.
+                for color, value in samples:
+                    weight += value
+                    factor = value*color[3] if rgba else value
+                    alpha += factor
+                    red += color[0]*factor
+                    green += color[1]*factor
+                    blue += color[2]*factor
+                if alpha == 0:
+                    pix[x, y] = (0, 0, 0, 0)
+                else:
+                    rgb = (int(red/alpha+.5), int(green/alpha+.5), int(blue/alpha+.5))
+                    pix[x, y] = (*rgb, int(alpha/weight+.5)) if rgba else rgb
+    return im
+
+
+def video_groups(options, w, h, duration):
+    """Touching boxes must never sample one another. Partition by timing first,
+    so each group uses just the boxes visible in that part of the video."""
+    zones = []
+    for item in regions(options, True):
+        box = rectangle(item, w, h)
+        start = finite(item.get('start', 0), 0, duration)
+        stop = finite(item.get('end', duration), 0, duration)
+        if stop-start < .000001:
+            raise ValueError('选区结束时间必须晚于开始时间')
+        zones.append((start, stop, box))
+    times = sorted({t for a, b, _ in zones for t in (a, b)})
+    plans = {}
+    for start, stop in zip(times, times[1:]):
+        groups = []
+        for a, b, box in zones:
+            if not a <= start < b:
+                continue
+            x, y, r, bottom = box
+            pieces = {box}
+            i = 0
+            while i < len(groups):
+                (l, t, u, v), parts = groups[i]
+                if x > u or r < l or y > v or bottom < t:
+                    i += 1
+                    continue
+                x, y, r, bottom = min(x,l), min(y,t), max(r,u), max(bottom,v)
+                pieces.update(parts)
+                groups.pop(i)
+                i = 0
+            groups.append(((x, y, r, bottom), pieces))
+        for bounds, pieces in groups:
+            x, y, r, bottom = bounds
+            if r-x >= w or bottom-y >= h:
+                raise ValueError('相连选区的横向和纵向各需留出一些背景')
+            # If the union is a rectangle, a single filter is sufficient. For
+            # a stepped or L-shaped region, only composite the selected parts.
+            xs = {p[i] for p in pieces for i in (0, 2)} - {r}
+            ys = {p[i] for p in pieces for i in (1, 3)} - {bottom}
+            filled = all(any(l <= xx < u and t <= yy < v for l,t,u,v in pieces)
+                         for xx in xs for yy in ys)
+            key = (bounds, () if filled else tuple(sorted(pieces)))
+            spans = plans.setdefault(key, [])
+            if spans and spans[-1][1] == start:
+                spans[-1] = (spans[-1][0], stop)
+            else:
+                spans.append((start, stop))
+    return plans
+
+
+def video_graph(options, w, h, duration, initial):
+    """Use only bounded numeric constants in FFmpeg. Rebuild an outermost
+    reference strip for boxes touching a frame edge, without cropping the video."""
+    if min(w, h) < 4:
+        raise ValueError('视频画面尺寸过小')
+    graph = [f'[0:V:0]{initial},format=yuv444p[v0]']
+    current = 0
+    plans = video_groups(options, w, h, duration)
+    for g, (((x, y, r, b), pieces), spans) in enumerate(plans.items()):
+        tests = [f'gte(t+0.000001,{a:.7f})*lt(t+0.000001,{z:.7f})' for a, z in spans]
+        when = "enable='" + '+'.join(tests) + "'"
+        if pieces:
+            graph.append(f'[v{current}]split=2[original{g}][v{current+1}]')
+            current += 1
+        # delogo requires one clean pixel on each side. At the image border
+        # copy a strip from the opposite edge into that same rectangle first.
+        stripes = []
+        if x == 0:
+            stripes.append((1, b-y, r, y, 0, y))
+        if r == w:
+            stripes.append((1, b-y, x-1, y, w-1, y))
+        if y == 0:
+            stripes.append((r-x, 1, x, b, x, 0))
+        if b == h:
+            stripes.append((r-x, 1, x, y-1, x, h-1))
+        for sw, sh, sx, sy, dx, dy in stripes:
+            n = current
+            graph.append(f'[v{n}]split=2[base{n}][edge{n}]')
+            graph.append(f'[edge{n}]crop={sw}:{sh}:{sx}:{sy}:exact=1[strip{n}]')
+            graph.append(f'[base{n}][strip{n}]overlay=x={dx}:y={dy}:format=yuv444:{when}[v{n+1}]')
+            current += 1
+        x0, y0 = max(1, x), max(1, y)
+        width, height = min(w-1, r)-x0, min(h-1, b)-y0
+        if width > 0 and height > 0:
+            graph.append(f'[v{current}]delogo=x={x0}:y={y0}:w={width}:h={height}:{when}[v{current+1}]')
+            current += 1
+        if pieces:
+            tiles = ''.join(f'[tile{g}_{i}]' for i in range(len(pieces)))
+            graph.append(f'[v{current}]split={len(pieces)}{tiles}')
+            base = f'original{g}'
+            for i, (l, t, u, v) in enumerate(pieces):
+                graph.append(f'[tile{g}_{i}]crop={u-l}:{v-t}:{l}:{t}:exact=1[part{g}_{i}]')
+                current += 1
+                graph.append(f'[{base}][part{g}_{i}]overlay=x={l}:y={t}:format=yuv444[v{current}]')
+                base = f'v{current}'
+    graph.append(f'[v{current}]format=yuv420p[cleaned]')
+    return ';'.join(graph)

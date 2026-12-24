@@ -28,9 +28,9 @@ header,section{padding:21px 18px}header div{max-width:100%}header>img{display:no
 @media print{body{background:white;font-size:11pt}main{padding:0}header>img,nav>a,.btn,video,footer a{display:none}header div{max-width:none}section,.box,header{padding:12px}a{color:inherit}.steps{display:block}figure{display:none}li,dt,dd,.box{break-inside:avoid}}
 </style></head>
 <body><main id="top">
-<nav aria-label="章节"><div class="brand"><img src="{{mark}}" alt="">映匣 <small>Windows · 1.1</small></div><a href="#live">iPhone 实况</a><a href="#tools">工具用法</a><a href="#phone">手机连接</a><a href="#faq">常见问题</a></nav>
+<nav aria-label="章节"><div class="brand"><img src="{{mark}}" alt="">映匣 <small>Windows · 1.2</small></div><a href="#live">iPhone 实况</a><a href="#tools">工具用法</a><a href="#phone">手机连接</a><a href="#faq">常见问题</a></nav>
 <header><div><h1>从第一个文件开始</h1><p>完整解压后打开 <b>映匣.exe</b>，选工具，拖入文件。调整参数后点击蓝色操作按钮，处理完成就能打开文件夹。原文件保留在原处。</p>
-<div class="links"><a class="btn" href="#live">制作实况照片</a><a href="#tools">查看 13 项工具 ↓</a></div></div><img src="{{scene}}" alt=""></header>
+<div class="links"><a class="btn" href="#live">制作实况照片</a><a href="#tools">查看 15 项工具 ↓</a></div></div><img src="{{scene}}" alt=""></header>
 <div class="grid">
 <div class="box"><strong>先完整解压</strong><code>Windows 10 / 11 x64</code><p>解压到可以写入的文件夹。请保留「映匣.exe」「_internal」「bin」的相对位置。程序没有发布者签名，请核对来源和校验值。</p></div>
 <div class="box"><strong>找到处理结果</strong><code>导出</code><p>默认保存到程序旁的「导出」文件夹，重名自动编号。点击「更改」可另选目录。任务记录只保留到本次退出。</p></div>
@@ -49,16 +49,18 @@ header,section{padding:21px 18px}header div{max-width:100%}header>img{display:no
 <p>也可使用支持成对导入实况照片的工具。电脑预览只能检查封面和视频内容。</p>
 <aside><b>保留两份原始导出文件。</b> 分开保存到相册、只给其中之一改名、用聊天软件压缩，或清除实况封面的 EXIF 都可能使配对失败。导入后在 iPhone「照片」中查看是否显示 LIVE，并长按测试。文件配对和封面时间已校验，尚未用真实 iPhone 验证导入或动态锁屏。<a href="https://developer.apple.com/documentation/avfoundation/capturing-and-saving-live-photos" target="_blank" rel="noopener noreferrer">Apple 实况照片说明 ↗</a></aside>
 </section>
-<section id="tools"><h2>13 项工具怎么用</h2>
-<p class="soft">在主页按 Ctrl + K 搜索。实况、GIF 和音频裁剪每次处理一份素材，其他工具支持多选，每批最多 100 份。大文件建议分批添加。</p>
+<section id="tools"><h2>15 项工具怎么用</h2>
+<p class="soft">在主页按 Ctrl + K 搜索。实况、GIF、音频裁剪和去水印每次处理一份素材，其他工具支持多选，每批最多 100 份。大文件建议分批添加。</p>
 <h3>图片</h3><dl>
 <dt>图片格式转换</dt><dd>Windows 版可输出 JPG、PNG、WebP、HEIC、AVIF、BMP、TIFF、GIF。透明图转 JPG 可选白色或深色填充。动图和多页图片转为静态首帧。</dd>
 <dt>图片压缩</dt><dd>选 JPG 或 WebP。想限制到 200 KB 就在「目标大小」填 200，必要时程序会缩小尺寸。留空可直接调整画质和最长边。</dd>
 <dt>清除 EXIF</dt><dd>移除照片的位置、设备、拍摄时间等信息。普通正向 JPEG 保留压缩画面数据，带旋转标记等情况会重新编码。分享前也请检查文件名、文字、水印、人脸和画面中的位置线索。</dd>
+<dt>图片去水印</dt><dd>拖动框住小角标，或切换到「画笔」涂抹细字。可以放大、撤销和重做。点「前后对比」检查边缘，确认后导出为新文件。默认 PNG 保留透明背景，动图只取首帧。</dd>
 <dt>长图拼接</dt><dd>至少选择两张，用列表箭头调整顺序。纵向统一宽度，横向统一高度，可设置间隔、背景和输出格式。长截图建议用 PNG。</dd>
 </dl>
 <h3>视频</h3><dl>
 <dt>视频转实况</dt><dd>截取最长 3 秒，选择封面，生成同名照片和视频。<a href="#live">查看导入步骤 ↑</a></dd>
+<dt>视频去水印</dt><dd>框住角标，设置需要修补的时间段。水印换位置时，用前后帧按钮停在换位的第一帧，点击「从当前帧换位置」，再拖动新框。原片全长保留，可选择是否保留原声。仅处理自有或获授权的素材。修补依赖周围像素，遮住人脸或细线时可能留下痕迹。</dd>
 <dt>视频倒放</dt><dd>反转整段画面，可同时倒放声音或输出静音视频。长视频将分段处理，需预留临时空间。</dd>
 <dt>视频转 GIF</dt><dd>片段最长 60 秒。初次建议选 3 至 5 秒、480 px、12 fps。文件过大时缩短时间或降低分辨率、帧率和颜色数。</dd>
 <dt>视频提取音频</dt><dd>选择包含声音的视频，导出第一条音轨。可选 MP3、M4A、WAV、FLAC、AAC、OGG 或 Opus。</dd>
@@ -78,8 +80,8 @@ header,section{padding:21px 18px}header div{max-width:100%}header>img{display:no
 <section id="faq"><h2>常见问题</h2>
 <details open><summary>找不到结果或想换台电脑</summary><p>Windows 桌面版会另存，重名自动编号。用「任务记录」查看本次进度和文件夹。移动程序时完整复制整个便携目录，至少保留「映匣.exe」「_internal」和「bin」。在可写目录解压运行。启动需要 Microsoft Edge WebView2 运行时。</p><p>如果打开时报告缺少 WebView2，可查看 <a href="https://developer.microsoft.com/microsoft-edge/webview2/" target="_blank" rel="noopener noreferrer">微软提供的 WebView2 运行时 ↗</a>。如果系统报错，请先核实来源及文件完整性，保留系统防护。</p></details>
 <details><summary>视频无法预览或处理时内存不足</summary><p>部分 HEVC、MKV 或音频编码可能无法直接播放，可先试着导出。大文件请减少单次任务数量，给临时文件保留足够的磁盘空间。手机访问时，断开连接前先下载结果。</p></details>
-<details><summary>实际检查了哪些内容</summary><p>Windows 媒体处理引擎通过 33 项样例测试。共用界面完成 13 项工具导出。手机访问通过回环地址模拟，未在实际 Wi-Fi 上验证。本版使用独立的 FFmpeg 工具。许可说明、源码和版本见同目录的「第三方组件.md」。</p></details>
-<details><summary>查看工具箱首页</summary><img class="full" loading="lazy" src="{{screen}}" alt="Windows 界面的分类、搜索、导出文件夹、实况入口及其他十二项工具"></details>
+<details><summary>实际检查了哪些内容</summary><p>Windows 媒体处理引擎通过 33 项样例测试。共用界面完成 15 项工具导出。去水印另测了透明图、四角贴边、分段换位和旋转视频。手机访问通过回环地址模拟，未在实际 Wi-Fi 上验证。本版使用独立的 FFmpeg 工具。许可说明、源码和版本见同目录的「第三方组件.md」。</p></details>
+<details><summary>查看工具箱首页</summary><img class="full" loading="lazy" src="{{screen}}" alt="Windows 界面的分类、搜索、导出文件夹、实况入口及其他十四项工具"></details>
 </section>
 <footer><span>映匣 · 本地媒体工具箱　2026 年 12 月</span><a href="#top">回到顶部 ↑</a></footer>
 </main></body></html>

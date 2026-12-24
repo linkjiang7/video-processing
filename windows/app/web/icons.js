@@ -14,6 +14,8 @@ const paths={
   convert:'M2.5 14V6.5A2.5 2.5 0 0 1 5 4h10a2.5 2.5 0 0 1 2.5 2.5V9M3 14l4.5-4.5 3.5 3.4M7.5 14H5a2.5 2.5 0 0 1-2.5-2.5M12 13h10l-2.6-2.6M21 18H10l2.6 2.6M12.4 7.8h.2',
   shrink:'M3 8V5a2 2 0 0 1 2-2h3m8 0h3a2 2 0 0 1 2 2v3m0 8v3a2 2 0 0 1-2 2h-3m-8 0H5a2 2 0 0 1-2-2v-3M6 6l4 4m-4 0h4V6m8 12-4-4m4 0h-4v4',
   stitch:'<rect x="4" y="2.6" width="16" height="7.3" rx="1.8"/><rect x="4" y="14.1" width="16" height="7.3" rx="1.8"/><path d="m7.5 9.7 4.2-4 4.2 4m-6 11.5 4-4.5 4 4.5"/>',
+  repairImage:'<path d="m3 14 9-10a2 2 0 0 1 3 0l6 5a2 2 0 0 1 0 3l-8 9H8l-5-4a2 2 0 0 1 0-3Zm5-5 9 8m-4 4h8"/><path d="M5 2v4M3 4h4"/>',
+  repairVideo:'<rect x="2.5" y="4.5" width="19" height="15" rx="3"/><path d="m8 9 5 3-5 3Z" fill="currentColor" stroke-width="1.3"/><path d="M18 2v6m-3-3h6M18 13v3m-1.5-1.5h3"/>',
   reverse:'<path d="M3 5v5h5M3.3 10a9 9 0 1 1 .8 6"/><path d="m10.5 8.5 5.2 3.6-5.2 3.3Z" fill="currentColor" stroke-width="1.2"/>',
   gif:'<rect x="1" y="4" rx="3" width="22" height="16"/><path d="M8.7 10c-.6-2.5-4.7-2.2-4.7 1v2c0 3 4.9 3.5 4.9.2v-1H7m5-3.5v6.6m3.2 0V8.7h4.7m-4.5 3.5h3.4" stroke-width="1.65"/>',
   extract:'M3 9v6m4-10v14m4-12v10m4-6v2m4-5v8m3-5v2',

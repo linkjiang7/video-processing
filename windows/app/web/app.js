@@ -7,7 +7,9 @@ const deck={
  convert:['图片格式转换','JPG、PNG、HEIC 互转','image','green','jpg jpeg png webp heif heic gif avif bmp tiff','转换图片'],
  shrink:['图片压缩','调整画质或指定文件大小','image','green','体积 缩小 kb 压缩图片','压缩图片'],
  privacy:['清除 EXIF','移除位置、设备和拍摄信息','image','green','去除 隐私 gps 元数据 照片','清除信息'],
+ repairImage:['图片去水印','框选或用画笔涂抹小角标','image','green','去水印 水印 修复 修补 去除 消除 擦除 文字 贴纸 日期 logo','导出修补图片'],
  stitch:['长图拼接','横向或纵向拼接多张图片','image','green','合并 拼图','拼接图片'],
+ repairVideo:['视频去水印','框选水印，支持分段换位置','video','blue','去水印 水印 修复 修补 去除 消除 擦除 角标 台标 logo','导出修补视频'],
  reverse:['视频倒放','反向播放画面和声音','video','blue','倒播 逆放 反转','倒放视频'],
  gif:['视频转 GIF','截取片段，生成循环动图','video','blue','表情包 动画','生成 GIF'],
  extract:['视频提取音频','单独保存视频中的声音','video','blue','音乐 分离 mp3 导出','提取音频'],
@@ -21,7 +23,7 @@ const kinds={grid:'全部工具',video:'视频工具',image:'图片工具',audio
 const words={video:'视频',image:'图片',audio:'音频'};
 const options={
  live:{edge:1920,sound:true},convert:{format:'jpg',quality:95,bg:'#ffffff'},shrink:{format:'jpg',quality:82,edge:0,target:0,bg:'#ffffff'},
- privacy:{},stitch:{direction:'v',gap:0,edge:0,bg:'#ffffff',format:'png'},reverse:{sound:true},
+ privacy:{},repairImage:{format:'png'},repairVideo:{sound:true},stitch:{direction:'v',gap:0,edge:0,bg:'#ffffff',format:'png'},reverse:{sound:true},
  gif:{edge:540,fps:12,colors:256,loop:true},extract:{format:'mp3',bitrate:192},rotate:{mirror:'none',angle:'90',sound:true},
  speed:{speed:2,sound:true},videozip:{target:0,crf:27,edge:0,sound:true},audio:{format:'mp3',bitrate:192},trim:{format:'mp3',bitrate:192,fade:0}
 };
@@ -37,6 +39,10 @@ const bridge=()=>window.pywebview.api;
 const busy=j=>j&&['queued','running'].includes(j.status);
 const type=()=>deck[tool][2];
 const limited=()=>['live','gif','trim'].includes(tool);
+const repairing=()=>tool==='repairImage'||tool==='repairVideo';
+const single=()=>limited()||repairing();
+let editor;
+function discardEditor(){editor?.destroy();editor=null}
 function bytes(b){if(b<1024)return b+' B';if(b<1048576)return +(b/1024).toFixed(1)+' KB';if(b<1073741824)return +(b/1048576).toFixed(2)+' MB';return +(b/1073741824).toFixed(2)+' GB'}
 function clock(sec){const cs=Math.round(Math.max(0,sec||0)*100),m=Math.floor(cs/6000),s=((cs%6000)/100).toFixed(2);return `${m.toString().padStart(2,'0')}:${s.padStart(5,'0')}`}
 function facts(f){return [f.ext.toUpperCase(),f.width?`${f.width} × ${f.height}`:'',f.duration?clock(f.duration):'',bytes(f.size)].filter(Boolean).join('  ·  ')}
@@ -61,7 +67,7 @@ function rail(){
  <nav>${links}${isNative()?`<button data-do="folder" class="nav">${icon('folder',20)}导出文件夹</button>`:''}</nav>
  <div class="bottom">${isNative()?`<button class="nav" data-do="mobile">${icon('phone',20)}手机连接<i id="dot" class="${mobileOn?'on':''}"></i></button><button class="nav" data-do="browser">${icon('browser',20)}打开网页版</button>`:''}
  <button class="nav" data-do="help">${icon('more',20)}使用帮助</button>
- <div class="local">${icon(cfg.remote?'phone':'privacy',17)}${cfg.remote?'局域网连接':local?'本机离线处理':'仅本机处理'}<small>v1.1</small></div></div>`;
+ <div class="local">${icon(cfg.remote?'phone':'privacy',17)}${cfg.remote?'局域网连接':local?'本机离线处理':'仅本机处理'}<small>v1.2</small></div></div>`;
  updateCount()
 }
 function updateCount(){
@@ -93,6 +99,7 @@ function release(){
 }
 function goView(k){
  if(loading){notify('请稍等，正在读取文件');return}
+ discardEditor();
  if(tool){for(const m of $$('video,audio'))m.pause();stash[tool]={files,selected,prefs,active}}
  tool='';view=k;query='';closeMenu();
  if(view==='jobs'){rail();historyView()}else home()
@@ -100,6 +107,7 @@ function goView(k){
 const stash={};
 function openTool(k){
  if(!deck[k])return;
+ discardEditor();
  tool=k;active='';files=[];selected=0;prefs={...options[k]};
  if(stash[k])({files,selected,prefs,active}=stash[k]);
  $('#main').scrollTop=0;
@@ -114,9 +122,10 @@ function renderPath(){
  $('#path').innerHTML=cfg.remote||local?`<div class="dest">${icon('download',18)}完成后请保存到本机</div>`:`<div class="dest">${icon('folder',18)}<span title="${esc(cfg.dest)}">${esc(cfg.dest)}</span>${isNative()?button('dest','更改','','text'):''}</div>`
 }
 function renderAssets(){
+ discardEditor();
  const el=$('#assets');if(!el)return;
  $('#total').textContent=files.length?` · ${files.length}`:'';
- $('#addbar').innerHTML=files.length?button('clear','清空','','muted text')+button('choose',limited()?'更换':'添加','plus','text'):'';
+ $('#addbar').innerHTML=files.length?button('clear','清空','','muted text')+button('choose',single()?'更换':'添加','plus','text'):'';
  if(loading){el.innerHTML=`<div class="empty import"><b><span class="spin"></span> 正在读取文件</b><div id="upload">请稍候…</div></div>`;return}
  if(!files.length){
  const examples={image:'JPG、PNG、WebP、HEIC、AVIF 等',video:'MP4、MOV、MKV、AVI、WebM 等',audio:'MP3、M4A、WAV、FLAC、AAC 等'};
@@ -134,7 +143,8 @@ function renderAssets(){
  const vertical=prefs.direction==='v';
  visual=`<div class="strip ${vertical?'vertical':''}" style="gap:${Math.min(25,prefs.gap*.2)}px;background:${prefs.bg}">${files.map(x=>`<img src="${thumb(x)}" alt="">`).join('')}</div>`
  }
- el.innerHTML=`<div class="preview ${f.kind} ${tool==='stitch'?'collage':''}">${visual}</div>
+ const stage=repairing()?'<div id="repair-editor"></div>':`<div class="preview ${f.kind} ${tool==='stitch'?'collage':''}">${visual}</div>`;
+ el.innerHTML=`${stage}
  <div id="mediahint" class="hint" hidden></div>
  ${limited()?rangePanel(f):''}
  <div class="filelist">${files.map((item,i)=>`<div class="file ${selected===i&&files.length>1?'current':''}"><button data-sel="${i}" class="filetitle">
@@ -142,6 +152,11 @@ function renderAssets(){
  <span><strong title="${esc(item.name)}">${esc(item.name)}</strong><small>${esc(facts(item))}</small></span></button>
  ${tool==='stitch'?icoBtn('up','up','上移',`data-i="${i}" ${i===0?'disabled':''}`)+icoBtn('down','down','下移',`data-i="${i}" ${i===files.length-1?'disabled':''}`):''}
  ${icoBtn('remove','close','移除',`data-i="${i}"`)}</div>`).join('')}</div>`;
+ if(repairing()){
+  editor=createRepairEditor({root:$('#repair-editor'),file:f,src,thumb:thumb(f),options:prefs,local,notify,changed:renderTask});
+  editor.attach($('#repair-settings'));
+  return
+ }
  const m=$('.preview video,.preview audio');
  if(m){
  m.onerror=()=>{const d=$('#mediahint');if(d){d.textContent='此编码无法直接预览，仍可导出处理结果。';d.hidden=false}};
@@ -154,6 +169,7 @@ function renderAssets(){
  transformPreview();
 }
 function transformPreview(){
+ if(editor)editor.sound(prefs.sound!==false);
  const v=$('.preview video');
  if(!v)return;
  if(tool==='speed')v.playbackRate=Math.max(.25,Math.min(4,prefs.speed||1));
@@ -242,6 +258,14 @@ function renderFields(){
   if(['jpg','bmp'].includes(p.format))html+=tabs('bg','透明区域填充',[['#ffffff','白色'],['#101828','深色']]);
   if(files.some(f=>f.frames>1)||local&&files.some(f=>['tiff','tif','webp','avif','png','heic','heif'].includes(f.ext)))html+=notice('如有动图或多页图片，只处理第一帧。');
   break;
+ case 'repairImage':case 'repairVideo':
+  html='<div id="repair-settings"></div>';
+  if(tool==='repairImage'){
+   html+=select('format','输出格式',[['png','PNG · 保留透明背景'],['jpg','JPG · 透明区域填白'],['webp','WebP']]);
+   if(files.some(f=>f.frames>1||local&&['tiff','tif','webp','avif','png','heic','heif'].includes(f.ext)))html+='<p class="fine">动图或多页图片只处理第一帧。</p>'
+  }else html+=toggle('sound','保留原声')+'<p class="fine">导出完整 MP4 视频，选区按画面位置固定。</p>';
+  html+=notice('适合背景简单的小水印。遮挡的内容会用周围像素补齐，复杂纹理可能留痕。请仅处理自有或已获授权的素材。');
+  break;
  case 'privacy':
   if(files.length){
    const n=files.filter(f=>f.exif).length,gps=files.filter(f=>f.gps).length;
@@ -278,8 +302,9 @@ function renderFields(){
    select('crf','画质偏好',[[20,'高画质'],[24,'清晰'],[27,'均衡 · 推荐'],[31,'较小体积'],[36,'优先压缩']],'指定目标大小后此项不生效。')+toggle('sound','保留原声');break
  }
  if(local&&tool==='privacy')html+=notice('检测只扫描文件开头，未检出时仍可清理。非 JPEG 图片另存为 PNG。动图和多页图片只保留首帧。');
- if(local&&['speed','rotate','reverse','live','videozip','gif'].includes(tool))html+='<p class="fine">离线版适合短片，视频最长边最多 1920 px。处理大文件建议使用 Windows 版。</p>';
+ if(local&&['speed','rotate','reverse','live','videozip','gif','repairVideo'].includes(tool))html+='<p class="fine">离线版适合短片，视频最长边最多 1920 px。处理大文件建议使用 Windows 版。</p>';
  el.innerHTML=html;
+ if(editor)editor.attach($('#repair-settings'));
  if(tool==='videozip')$('[data-key="crf"]').disabled=!!p.target;
  if(type()==='video'&&files.length&&files.every(f=>!f.hasAudio)&&$('[data-key=sound]')){$('[data-key=sound]').checked=false;$('[data-key=sound]').disabled=true}
 }
@@ -302,7 +327,7 @@ function summary(j,full=false){
 function renderTask(){
  const el=$('#task');if(!el||!tool)return;
  const j=jobs[active];
- el.innerHTML=(j?summary(j):'')+(busy(j)?'':button('run',deck[tool][5]+(files.length>1&&tool!=='stitch'?`（${files.length} 项）`:''),'go','primary execute',!files.length||loading||locked||tool==='stitch'&&files.length<2?'disabled':''))
+ el.innerHTML=(j?summary(j):'')+(busy(j)?'':button('run',deck[tool][5]+(files.length>1&&tool!=='stitch'?`（${files.length} 项）`:''),'go','primary execute',!files.length||loading||locked||repairing()&&!prefs.regions?.length||tool==='stitch'&&files.length<2?'disabled':''))
 }
 function historyView(){
  $('#screen').innerHTML=top('任务记录',local?button('clearResults','清理已结束任务','','ghost end'):'<span class="subtitle">仅保留本次运行记录</span>')+'<div id="history"></div>';
@@ -328,6 +353,7 @@ async function refresh(){
 }
 async function submit(){
  if(!files.length||locked||loading||busy(jobs[active]))return;
+ if(repairing()){if(!editor)throw Error('请先选择文件');editor.validate()}
  for(const e of $$('#fields input[type=number]'))if(!e.reportValidity())return;
  locked=true;renderTask();
  try{
@@ -372,14 +398,14 @@ async function ingest(list,native=false){
  const data=native?await bridge().pick(type()):await upload(list);
  const good=[],errors=data.errors;
  for(const f of data.files){
-  if(f.kind!==type()||(limited()&&good.length>0)||(!limited()&&files.length+good.length>=100)){
-   errors.push(f.name+' · '+(f.kind!==type()?'类型不匹配':limited()?'此工具每次选择一个文件':'一次最多 100 个文件'));
+  if(f.kind!==type()||(single()&&good.length>0)||(!single()&&files.length+good.length>=100)){
+   errors.push(f.name+' · '+(f.kind!==type()?'类型不匹配':single()?'此工具每次选择一个文件':'一次最多 100 个文件'));
    api('remove/'+f.id,{}).catch(()=>{});continue
   }
   good.push(f)
  }
  if(good.length){
-  if(limited()){release();delete prefs.start;delete prefs.end;delete prefs.cover}
+  if(single()){release();delete prefs.start;delete prefs.end;delete prefs.cover;delete prefs.regions}
   files.push(...good);active='';selected=files.length-good.length;
  }
  if(errors.length)notify(errors.slice(0,2).join('\n')+(errors.length>2?' 等 '+errors.length+' 项':''),true)
@@ -387,7 +413,7 @@ async function ingest(list,native=false){
 }
 function choose(){
  if(isNative())return ingest([],true);
- const e=$('#choose');e.accept=cfg.types[type()].map(s=>'.'+s).join(',')+','+type()+'/*';e.multiple=!limited();e.value='';e.click()
+ const e=$('#choose');e.accept=cfg.types[type()].map(s=>'.'+s).join(',')+','+type()+'/*';e.multiple=!single();e.value='';e.click()
 }
 let clearPreview=()=>{};
 $('#modal').addEventListener('close',()=>{clearPreview();dialogMode=''});
@@ -458,16 +484,17 @@ function previewResult(j){
 }
 function detail(j){
  if(!j)return;
- $('.preview video,.preview audio')?.pause();
+ editor?.pause();$('.preview video,.preview audio')?.pause();
  modal(j.title,'<div id="output-preview"></div>'+summary(j,true)+`<p class="fine">${esc(j.folder)}</p>`+j.results.map(r=>`<div class="outrow"><span>${esc(r.name)}<small>${bytes(r.size)}</small></span>${isNative()?icoBtn('show','folder','打开文件夹',`data-id="${r.id}"`):`<a aria-label="下载 ${esc(r.name)}" href="file/${r.id}" download>${icon('download')}</a>`}</div>`).join('')+(j.tool==='live'?liveHelp:''));
  previewResult(j)
 }
 const liveHelp='<h3>怎样导入 iPhone 实况照片？</h3><p>如果下载的是 ZIP，请先解压。保留同名 JPG 和 MOV。请勿分别保存到相册，也不要清除实况封面的 EXIF。</p><p>Windows 上使用支持「导入实况照片」的工具，一次选择同一组文件。若已使用爱思助手，可在「照片 → 相机胶卷 → 导入实况照片」中添加这一对文件。</p><p>也可以在 Mac 的「照片」中同时导入两份文件，确认实况标志后再用 iCloud 照片同步。</p><p>预览用于核对画面。实际识别取决于系统和导入方式，不能保证可用作动态锁屏壁纸。</p>';
 function help(){
  modal('使用帮助',`<h3>选择工具，添加文件，调整参数</h3><p>${cfg.remote?'文件经局域网发送到电脑处理，请在断开前下载结果。':'所有工具在本机运行。输出另存为新文件，遇到同名文件自动编号。可在任务记录中查看本次处理进度。'}</p>
- <p>实况、GIF 和音频裁剪每次选择一个文件。其他工具一次最多选择 100 个文件。浏览器可能无法预览某些编码，但仍可以尝试导出。</p>${liveHelp}
+ <p>实况、GIF、音频裁剪和去水印每次选择一个文件。其他工具一次最多选择 100 个文件。浏览器可能无法预览某些编码，但仍可以尝试导出。</p>${liveHelp}
  <h3>压缩和清理隐私</h3><p>数字越小的目标体积通常会损失更多细节，视频目标值为估算值。清理 EXIF 不会移除画面和文件名里的个人信息。</p>
- <h3>映匣 1.1</h3><p>${local?'此版本全部在设备上处理。请及时保存结果，离开或刷新后任务会被清空。图片支持读取 HEIC，输出 JPG、PNG、WebP、BMP、TIFF、GIF。采用 FFmpeg.wasm、libheif 和 fflate。':'基于 FFmpeg、Pillow 和 WebView2 构建。使用手机连接时，请仅在可信的私人 Wi-Fi 下分享本次访问码。'}</p>`)
+ <h3>局部去水印</h3><p>请仅处理有权编辑的素材。画面上拖动框选，可在图片上涂抹。点击「前后对比」查看局部效果。视频中途换位置时，停在新位置出现的第一帧，点「从当前帧换位置」，再拖动新框。不会自动追踪移动水印。预览按缩小画面估算，请保存后检查成品。</p>
+ <h3>映匣 1.2</h3><p>${local?'此版本全部在设备上处理。请及时保存结果，离开或刷新后任务会被清空。图片支持读取 HEIC，输出 JPG、PNG、WebP、BMP、TIFF、GIF。采用 FFmpeg.wasm、libheif 和 fflate。':'基于 FFmpeg、Pillow 和 WebView2 构建。使用手机连接时，请仅在可信的私人 Wi-Fi 下分享本次访问码。'}</p>`)
 }
 async function mobile(op='state'){
  const s=await bridge().mobile(op,$('#addr')?.value||'');
@@ -497,11 +524,11 @@ async function action(b){
  case 'menu':$('#rail').classList.add('open');$('#shade').hidden=false;break;
  case 'resetSearch':return goView('grid');
  case 'choose':return choose();
- case 'reset':prefs={...options[tool]};renderAssets();renderFields();break;
- case 'clear':if(!loading){release();delete prefs.start;renderAssets();renderFields();renderTask()}break;
+ case 'reset':prefs={...options[tool]};renderAssets();renderFields();renderTask();break;
+ case 'clear':if(!loading){release();delete prefs.start;delete prefs.regions;renderAssets();renderFields();renderTask()}break;
  case 'remove':{
   const old=files.splice(i,1)[0];if(old)api('remove/'+old.id,{}).catch(()=>{});
-  selected=Math.max(0,Math.min(selected,files.length-1));active='';if(!files.length)delete prefs.start;
+  selected=Math.max(0,Math.min(selected,files.length-1));active='';if(!files.length){delete prefs.start;delete prefs.regions}
   renderAssets();renderFields();renderTask();break}
  case 'up':case 'down':{
   const j=i+(d.do==='up'?-1:1);

@@ -5,6 +5,7 @@ import io, json, math, os, re, shutil, subprocess, sys, tempfile, threading
 from PIL import Image, ImageOps, ImageColor, ImageSequence, UnidentifiedImageError
 import pillow_heif
 import livephoto
+import repair
 
 pillow_heif.register_heif_opener(thumbnails=False)
 ROOT = Path(sys.executable).parent if getattr(sys,'frozen',False) else Path(__file__).resolve().parent.parent
@@ -18,8 +19,8 @@ VIDEOS = set('mp4 mov m4v webm mkv avi mts m2ts ts flv 3gp mpg mpeg wmv vob'.spl
 AUDIO = set('mp3 aac m4a oga ogg opus wav aif aiff amr mka flac wma caf ac3 ape alac weba'.split())
 TOOLS = dict(live='视频转实况', convert='图片格式转换', shrink='图片压缩', privacy='清除 EXIF', stitch='长图拼接',
              reverse='视频倒放', gif='视频转 GIF', extract='视频提取音频', rotate='镜像与旋转', speed='视频变速',
-             videozip='视频压缩', audio='音频格式转换', trim='音频裁剪')
-TYPES = {k:('image' if k in ['convert','shrink','privacy','stitch'] else 'audio' if k in ['audio','trim'] else 'video') for k in TOOLS}
+             videozip='视频压缩', repairImage='图片去水印', repairVideo='视频去水印', audio='音频格式转换', trim='音频裁剪')
+TYPES = {k:('image' if k in ['convert','shrink','privacy','stitch','repairImage'] else 'audio' if k in ['audio','trim'] else 'video') for k in TOOLS}
 AENC = {'mp3':'libmp3lame','m4a':'aac','aac':'aac','wav':'pcm_s16le','flac':'flac','ogg':'libvorbis','opus':'libopus'}
 
 class Cancelled(Exception): pass
@@ -76,7 +77,7 @@ def inspect(path):
             if rate=='0/0': rate=v.get('r_frame_rate','30/1')
             fps=float(Fraction(rate)) if rate!='0/0' else 30
             if w*h>40000000 or min(w,h)<1: raise ValueError()
-            info.update(width=w,height=h,fps=round(fps or 30,3),vcodec=v.get('codec_name',''),
+            info.update(width=w,height=h,fps=round(fps or 30,9),vcodec=v.get('codec_name',''),
                         hdr=v.get('color_transfer') in ('smpte2084','arib-std-b67'))
         return info
     except (ValueError,KeyError,OSError,subprocess.SubprocessError,ZeroDivisionError) as e:
@@ -215,6 +216,10 @@ def process_image(kind,items,out,o,run):
     if kind=='stitch': return stitch(items,out,o,run)
     run.tick(.1,'读取图片')
     im = open_pixels(path)
+    if kind=='repairImage':
+        repair.image(im,o,run)
+        run.tick(.9,'保存修补图片')
+        return encode_img(im,out,out.suffix[1:],97)
     edge=int(number(o,'edge',0,0,24000))
     if edge and edge<max(im.size): im.thumbnail((edge,edge),Image.Resampling.LANCZOS)
     q=int(number(o,'quality',82 if kind=='shrink' else 95,5,100))
@@ -417,6 +422,17 @@ def video_file(kind,path,info,out,o,run):
     audio=info['hasAudio'] and o.get('sound',True)
     pre=[];post=[];af=[]
     edge=0;crf=18
+    if kind=='repairVideo':
+        w,h=info['width'],info['height']
+        # Pad odd input sizes to even for H.264. 4:4:4 preserves one-pixel selections.
+        initial=vf(info,pre=['format=yuv444p'] if not info.get('hdr') else [])[1]
+        # A dozen overlapping intervals can exceed the Windows command-line limit.
+        # Store the generated numeric graph in the job's own temporary directory.
+        graph=out.with_suffix('.filters')
+        graph.write_text(repair.video_graph(o,w,h,seconds,initial),encoding='ascii')
+        ao=[*A_MAP,*AAC] if audio else ['-an']
+        return run.ff([*source(path),*CLEAN,'-filter_complex_threads','3','-/filter_complex',graph,
+                       '-map','[cleaned]',*ao,*vcodec(18),*FAST,out],seconds,'按时间段修补视频')
     if kind=='rotate':
         rotation=option(o,'angle','90',['0','90','180','270'])
         mirror=option(o,'mirror','none',['none','h','v'])
@@ -455,6 +471,7 @@ def video_file(kind,path,info,out,o,run):
                {'rotate':'调整画面方向','speed':'调整播放速度','videozip':'压缩视频'}[kind])
 
 def extension(kind,o,info):
+    if kind=='repairImage': return option(o,'format','png',['png','jpg','webp'])
     if kind=='convert': return option(o,'format','jpg',STILLS)
     if kind=='stitch': return option(o,'format','png',['png','jpg','webp'])
     if kind=='shrink': return option(o,'format','jpg',['jpg','webp'])
@@ -473,6 +490,7 @@ def clean_name(name):
 def process(kind,items,o,dest,run):
     if kind not in TOOLS or not items: raise ValueError('请先添加文件')
     if kind=='stitch' and len(items)<2: raise ValueError('拼接至少需要 2 张图片')
+    if kind in ('repairImage','repairVideo') and len(items)!=1: raise ValueError('去水印每次处理一个文件')
     if any(i['kind']!=TYPES[kind] for _,i in items): raise ValueError('文件类型与所选工具不符')
     path,info=items[0]
     dest.mkdir(parents=True,exist_ok=True)

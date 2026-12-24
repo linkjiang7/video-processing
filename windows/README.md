@@ -1,5 +1,7 @@
 # 映匣 · Windows 便携版
 
+1.2.0 试用版增加[图片与视频去水印](../docs/repair.md)。以下为原版下载，保留原有 13 项工具。
+
 **[下载 Windows x64 便携版](https://github.com/linkjiang7/video-processing/releases/download/windows-v1.1.0/YingXia-Windows-x64.zip)** · [下载离线使用说明](https://github.com/linkjiang7/video-processing/releases/download/windows-v1.1.0/YingXia-Windows-Guide.html) · [版本、校验值与源码](https://github.com/linkjiang7/video-processing/releases/tag/windows-v1.1.0)
 
 Windows 10 / 11 x64，在本机处理视频、图片和音频。便携包包含 Python 运行环境和 FFmpeg。无需安装 Python、登录或购买服务。
@@ -12,11 +14,12 @@ Windows 10 / 11 x64，在本机处理视频、图片和音频。便携包包含 
 
 ![映匣 Windows 工具箱首页](docs/home.png)
 
-## 13 项工具
+## 1.2.0 的 15 项工具
 
 | 类别 | 支持内容 |
 | --- | --- |
 | 实况照片 | 视频截取最长 3 秒，选封面，可保留原声。生成配对的 JPG 和 MOV |
+| 修补 | 图片去水印支持画笔和矩形，视频去水印支持框选、手动分段换位、保留原声和静音。预览可以拖动分隔线比较 |
 | 图片 | 格式转换、按画质或 KB 压缩、清除 EXIF、横向或纵向拼接。可输出 JPG、PNG、WebP、HEIC、AVIF、BMP、TIFF、GIF |
 | 视频 | 倒放、转 GIF、提取音频、镜像与旋转、0.25 至 4 倍变速、按画质或目标大小压缩 |
 | 音频 | 格式转换、裁剪和淡入淡出。可输出 MP3、M4A、WAV、FLAC、AAC、OGG、Opus |
@@ -50,6 +53,8 @@ $python = '.\.venv\Scripts\python.exe'
 & $python -X utf8 test_engine.py
 & $python -X utf8 advanced_checks.py
 & $python -X utf8 check_ui.py
+& $python -X utf8 test_repair.py
+& $python -X utf8 test_repair_ui.py --desktop
 $zip = Get-ChildItem -Path '.\dist-*\YingXia-Windows-x64.zip' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
 & $python -X utf8 verify_package.py $zip.FullName
 ```
