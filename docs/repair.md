@@ -4,6 +4,8 @@
 
 ## 先用样片试一次
 
+[下载合成图片、视频及处理结果](https://github.com/linkjiang7/video-processing/releases/download/all-v1.2.0-rc.1/YingXia-Repair-Samples.zip) · [下载 1.2.0 试用版](https://github.com/linkjiang7/video-processing/releases/tag/all-v1.2.0-rc.1)
+
 1. 从去水印试用包的「示例素材」中打开 `天空角标.png`。在左上角拖出矩形，完整框住小字和阴影，四边多留两三个像素。
 2. 预览并检查文字边缘。还有白边就略微扩大，背景被抹平太多就缩小。图片还可以切换到画笔，沿不规则轮廓单独涂抹。
 3. 再打开 `角标换位.mp4`，框住左上角的字。拖动时间轴至 1.500 秒，用前后帧按钮确认这是角标移到右上角的第一帧。

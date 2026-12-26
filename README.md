@@ -4,6 +4,10 @@
 
 ## 去水印试用版 1.2.0
 
+**[Windows 便携版](https://github.com/linkjiang7/video-processing/releases/download/all-v1.2.0-rc.1/YingXia-Windows-x64.zip) · [安卓 APK](https://github.com/linkjiang7/video-processing/releases/download/all-v1.2.0-rc.1/YingXia-Android.apk) · [iPhone 未签名 IPA](https://github.com/linkjiang7/video-processing/releases/download/all-v1.2.0-rc.1/YingXia-iOS-unsigned.ipa) · [单文件网页](https://github.com/linkjiang7/video-processing/releases/download/all-v1.2.0-rc.1/YingXia-Offline.html)**
+
+[下载试用样片和成品](https://github.com/linkjiang7/video-processing/releases/download/all-v1.2.0-rc.1/YingXia-Repair-Samples.zip) · [版本说明与校验文件](https://github.com/linkjiang7/video-processing/releases/tag/all-v1.2.0-rc.1) · [试用版验收记录](https://github.com/linkjiang7/video-processing/releases/download/all-v1.2.0-rc.1/YingXia-Checks.md)
+
 打开「图片去水印」，框住小字或用画笔涂满角标。视频可设定生效时间，并在角标改变位置的第一帧点「从当前帧换位置」。支持手动分段、撤销与修补预览。适合简单背景上的小水印，复杂纹理可能留痕。请仅处理自有或获授权的素材。
 
 [查看去水印步骤、样片位置与复测方法](docs/repair.md)

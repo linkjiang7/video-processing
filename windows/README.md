@@ -1,5 +1,7 @@
 # 映匣 · Windows 便携版
 
+[下载 1.2.0 去水印试用版 ZIP](https://github.com/linkjiang7/video-processing/releases/download/all-v1.2.0-rc.1/YingXia-Windows-x64.zip) · [新版说明与校验](https://github.com/linkjiang7/video-processing/releases/tag/all-v1.2.0-rc.1)
+
 1.2.0 试用版增加[图片与视频去水印](../docs/repair.md)。以下为原版下载，保留原有 13 项工具。
 
 **[下载 Windows x64 便携版](https://github.com/linkjiang7/video-processing/releases/download/windows-v1.1.0/YingXia-Windows-x64.zip)** · [下载离线使用说明](https://github.com/linkjiang7/video-processing/releases/download/windows-v1.1.0/YingXia-Windows-Guide.html) · [版本、校验值与源码](https://github.com/linkjiang7/video-processing/releases/tag/windows-v1.1.0)

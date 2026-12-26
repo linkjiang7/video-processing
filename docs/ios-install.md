@@ -1,5 +1,15 @@
 # 在 iPhone 上试用映匣
 
+**[1.2.0 去水印试装包](https://github.com/linkjiang7/video-processing/releases/download/all-v1.2.0-rc.1/YingXia-iOS-unsigned.ipa)** 可在 Windows 上使用和旧版相同的签名流程。安装时选择下载的新版 IPA。沿用试装标识 com.linkjiang7.yingxia.trial，更新前请先保存需要的导出结果。[查看新版本校验文件](https://github.com/linkjiang7/video-processing/releases/tag/all-v1.2.0-rc.1)。
+
+如果要从源码复现，使用已通过验收的构建原件运行以下命令。脚本核对标识、资源和权限声明，只更改试装标识，不会签名，不会覆盖原文件。
+
+```console
+python3 scripts/package-ios-trial.py YingXia-unsigned.ipa YingXia-iOS-unsigned.ipa
+```
+
+## 原有 1.0.0 试装版
+
 从[项目发布页](https://github.com/linkjiang7/video-processing/releases/tag/v1.0.0-beta.1)下载 **YingXia-Test.ipa**。这是给自己的设备测试用的未签名文件，直接在手机上轻点不会安装。映匣本身无需登录，照片、音频和视频都在本机处理。
 
 | 文件 | 用途 |

@@ -1,5 +1,7 @@
 # 映匣 · 单文件离线版
 
+[下载 1.2.0 去水印试用版 HTML](https://github.com/linkjiang7/video-processing/releases/download/all-v1.2.0-rc.1/YingXia-Offline.html) · [新版说明与校验](https://github.com/linkjiang7/video-processing/releases/tag/all-v1.2.0-rc.1)
+
 本分支的 1.2.0 试用版增加[图片与视频去水印](../docs/repair.md)，与安卓共用界面和处理代码。下方 1.1.3 下载链接保留原版。
 
 [下载 YingXia-Offline.html](https://github.com/linkjiang7/video-processing/releases/download/all-v1.1.3/YingXia-Offline.html) 后，用新版桌面 Chrome 或 Edge 打开。文件约 43 MiB，首次启动需要加载内嵌的解码器。无需账号、本地服务器或联网。安卓手机推荐使用[安装包](../android/)，内嵌的是同一份页面。

@@ -1,5 +1,7 @@
 # 映匣 · 安卓离线版 1.2.0 试用版
 
+**[下载 1.2.0 安卓去水印 APK](https://github.com/linkjiang7/video-processing/releases/download/all-v1.2.0-rc.1/YingXia-Android.apk)** · [新版说明与校验](https://github.com/linkjiang7/video-processing/releases/tag/all-v1.2.0-rc.1)
+
 新增[图片和视频去水印](../docs/repair.md)。共 15 项工具，支持画笔、框选、撤销和按时间分段换位。APK 使用与原版相同的签名。网页触屏模拟和包内资源核对已完成，1.2.0 暂未在 iQOO 13 上实测。
 
 下方二维码和真机测试对应旧版 1.1.3。
