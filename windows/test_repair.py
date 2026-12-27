@@ -1,7 +1,7 @@
 """Synthetic regression fixtures for the local watermark tools. No personal media."""
 from pathlib import Path
 import hashlib, json, math, os, subprocess, sys, tempfile, threading
-from PIL import Image, ImageDraw, ImageChops
+from PIL import Image, ImageDraw, ImageChops, ImageOps
 
 here=Path(__file__).resolve().parent
 sys.path.insert(0,str(here/'app'))
@@ -143,6 +143,38 @@ def orientation(root):
         assert out.convert('RGB').getextrema()==((26,26),(95,95),(110,110))
     print('Rotated PNG top-right selection and edge repair correct')
 
+def photo_orientations(root):
+    """Odd dimensions and an off-center mark expose a transposed crop or a mirrored mask."""
+    base=Image.new('RGB',(291,157),(22,59,113))
+    draw=ImageDraw.Draw(base)
+    draw.rectangle((216,15,219,63),fill=(10,245,41))
+    draw.rectangle((15,87,71,102),fill=(234,74,60))
+    stamped=base.copy()
+    draw=ImageDraw.Draw(stamped)
+    draw.rectangle((191,26,198,54),fill='white')
+    draw.rectangle((231,30,238,49),fill='white')
+    bounds=Image.new('1',base.size)
+    ImageDraw.Draw(bounds).rectangle((181,19,249,60),fill=1)
+    for orientation in range(1,9):
+        tags=Image.Exif()
+        tags[274]=orientation
+        name='white-o%d.png'%orientation
+        stamped.save(root/name,exif=tags)
+        def rotate(source):
+            data=source.copy()
+            data.getexif()[274]=orientation
+            return ImageOps.exif_transpose(data)
+        clean=rotate(base)
+        x,y,r,b=rotate(bounds).getbbox()
+        box=rect(x,y,r-x,b-y,*clean.size)
+        info=media.inspect(root/name)
+        ink=media.photo_white(root/name,info,box)
+        output=convert(root,name,dict(regions=[dict(box,white=True,ink=ink)]))
+        with Image.open(output) as result:
+            assert result.size==clean.size and not result.getexif()
+            assert not ImageChops.difference(result.convert('RGB'),clean).getbbox(),orientation
+        yield root/name,box,ink,clean
+
 def failures(root):
     for invalid in [[],[rect(0,0,320,180)],[dict(x='0:bad',y=0,w=.2,h=.2)],
                     [dict(x=math.nan,y=.1,w=.2,h=.2)], [rect(30,20,400,40)],
@@ -222,6 +254,8 @@ def run(root):
     failures(root)
     fractional(root)
     orientation(root)
+    assert len(list(photo_orientations(root)))==8
+    print('Photo white mask for all 8 EXIF orientations passed')
     ev=threading.Event()
     runner=media.Runner(lambda progress,_:ev.set() if progress>.1 else None,ev)
     try:convert(root,'stamp.png',dict(regions=marks),runner)

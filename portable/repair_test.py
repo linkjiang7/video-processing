@@ -2,6 +2,7 @@
 from bundle import tokens,here
 from pathlib import Path
 import tempfile,sys,base64
+from PIL import Image,ImageChops
 from playwright.sync_api import sync_playwright
 sys.path.insert(0,str(here.parent/'windows'))
 import test_repair as test
@@ -58,6 +59,15 @@ async function testJob([index,tool,options]){
         jpg=job('frame.png',1,'frame',{})
         assert test.media.inspect(jpg)['kind']=='image'
         print('fallback seek preview passed',flush=True)
+        for path,box,ink,clean in test.photo_orientations(folder):
+            page.set_input_files('input',path)
+            white=page.evaluate("""region=>ask({op:'photo-white',region,file:document.querySelector('input').files[0]})""",box)
+            assert white==ink,path.name
+            out=job('photo-'+path.name,0,'repairImage',dict(regions=[dict(box,white=True,ink=white)],format='png'))
+            with Image.open(out) as im:
+                assert im.size==clean.size and not im.getexif()
+                assert not ImageChops.difference(im.convert('RGB'),clean).getbbox(),path.name
+        print('8 oriented photos match Windows and the known clean PNGs',flush=True)
         browser.close()
     pg.unlink()
 if __name__=='__main__':
