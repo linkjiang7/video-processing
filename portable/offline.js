@@ -152,6 +152,11 @@ window.YXLocal=(()=>{
  async function api(path,data,deck){
   const [key,id]=path.split('/');
   if(key==='info')return {types:categories,remote:false,offline:true,android,dest:'保存到设备'};
+  if(key==='photo-white'){
+   const item=source.get(id);
+   if(!item||item.info.kind!=='image')throw Error('请重新选择图片');
+   return request({op:'photo-white',file:item.file,region:data})
+  }
   if(key==='remove'){drop(id);return {ok:true}}
   if(key==='cancel'){cancel(id);return {ok:true}}
   if(key==='forget'){

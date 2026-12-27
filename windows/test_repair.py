@@ -21,6 +21,14 @@ def fixture(root):
     draw.rectangle((26,21,88,44),fill='white')
     draw.line((190,132,270,132),fill='white',width=5)
     base.save(root/'stamp.png')
+    base=Image.new('RGBA',(320,180),(0,0,255,128))
+    draw=ImageDraw.Draw(base)
+    draw.rectangle((0,0,12,179),fill=(0,0,0,0))
+    draw.rectangle((95,65,100,85),fill=(255,255,255,0))
+    draw.rectangle((111,60,116,97),fill=(0,255,0,255))
+    for x in (84,142):
+        draw.rectangle((x,64,x+7,91),fill='white')
+    base.save(root/'letters.png')
     Image.new('RGB',(80,60),(15,135,205)).save(root/'small.png')
     layer='color=c=0x285482:s=320x180:r=30:d=2'
     for x,y in ((0,0),(286,0),(286,160),(0,160)):
@@ -153,8 +161,41 @@ def failures(root):
         except ValueError:pass
         else:raise AssertionError(invalid)
 
+def photo_white(root):
+    path=root/'letters.png'
+    info=media.inspect(path)
+    box=rect(55,42,117,68)
+    ink=media.photo_white(path,info,box)
+    assert (ink['w'],ink['h'],ink['percent'])==(117,68,8),ink['percent']
+    zone=dict(box,white=True,ink=ink)
+    out=convert(root,path.name,dict(regions=[zone]))
+    with Image.open(out) as p,Image.open(path) as original:
+        for y in range(180):
+            for x in range(320):
+                v=p.getpixel((x,y))
+                if 64<=y<=91 and (84<=x<=91 or 142<=x<=149):
+                    assert v==(0,0,255,128),(x,y,v)
+                elif original.getpixel((x,y))[3]:
+                    assert v==original.getpixel((x,y)),(x,y,v)
+                else:assert v[3]==0
+    dot=dict(type='brush',radius=.015,points=[[114/320,77/180]])
+    for markers in [[dot,zone],[zone,dot]]:
+        m=repair.paint_mask((320,180),dict(regions=markers),media.Runner())
+        assert m.getpixel((114,77))==255 and m.getpixel((87,77))==255
+        assert not m.getpixel((98,77))
+    for bad in [dict(box,white=True),dict(zone,w=.5),dict(zone,ink=dict(ink,bits='x')),dict(dot,white=True,ink=ink)]:
+        try:convert(root,path.name,dict(regions=[bad]))
+        except ValueError:pass
+        else:raise AssertionError('Invalid photo mask accepted')
+    for invalid in [rect(1,1,4,6),rect(192,30,87,81),rect(84,64,8,28),dot,None]:
+        try:media.photo_white(path,info,invalid)
+        except ValueError:pass
+        else:raise AssertionError('Missing white strokes accepted')
+    print('Photo white text, transparent pixels, overlap, validation and rejection passed')
+
 def run(root):
     fixture(root)
+    photo_white(root)
     p=convert(root,'stamp.png',dict(regions=marks))
     assert_still(p,root/'clean.png')
     q=convert(root,'stamp.png',dict(regions=marks))

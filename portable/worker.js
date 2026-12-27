@@ -437,6 +437,11 @@ onmessage=async ({data})=>{
  try{
   if(data.binary)wasm=data.binary;
   if(op==='init'){postMessage({id,answer:{image:imageExts,audio:audios,video:videos}});return}
+  if(op==='photo-white'){
+   const im=await decode(data.file);
+   try{postMessage({id,answer:YXRepair.photoWhite(im,data.region)})}finally{im.close()}
+   return
+  }
   if(op==='frame'){
    const answer=await withFiles([data.file],async([p])=>{
     ff([...inp(p,Math.max(0,Number(data.time)||0)),'-map','0:V:0','-frames:v','1','-an','-vf','scale=960:960:force_original_aspect_ratio=decrease','frame.png'],'提取预览帧');

@@ -1,7 +1,7 @@
 /* One editor for WebView2, Android WebView, and standalone offline HTML.
    The CSS preview may be letterboxed or zoomed. Store only normalized geometry. */
 'use strict';
-window.createRepairEditor=({root,file,src,thumb,options,local,notify,changed})=>{
+window.createRepairEditor=({root,file,src,thumb,options,local,notify,changed,samplePhoto})=>{
  const video=file.kind==='video',limit=video?12:48,W=file.width,H=file.height;
  const duration=video?file.duration:0,dt=video?1/(file.fps||30):0;
  const cap=(x,lo=0,hi=1)=>Math.max(lo,Math.min(hi,x));
@@ -224,6 +224,15 @@ window.createRepairEditor=({root,file,src,thumb,options,local,notify,changed})=>
   })
  }
  async function sampleWhite(z,signal){
+  if(!video){
+   const {x,y,w,h}=z,key=keyFor(z);
+   const [l,t,r,b]=YXRepair.bounds(z,W,H);
+   YXRepair.whiteSize(r-l,b-t);
+   const ink=await samplePhoto({x,y,w,h});
+   if(signal.aborted)return;
+   if(ink.w!==r-l||ink.h!==b-t)throw Error('图片尺寸有变化，请重新添加图片');
+   return {...ink,key}
+  }
   if(z.end-z.start<dt*5-.000001)throw Error('这一段不足 5 帧，请延长时间段或改用整框');
   const player=document.createElement('video'),canvas=document.createElement('canvas');
   const frames=[];
@@ -267,7 +276,7 @@ window.createRepairEditor=({root,file,src,thumb,options,local,notify,changed})=>
   }
  }
  async function scanWhite(z){
-  if(scan||!z||!video)return;
+  if(scan||!z||z.type==='brush')return;
   pause();
   if(!active(z))seek(z.start);
   store(state());z.white=true;delete z.ink;view='edit';pan=false;warning='';
@@ -309,7 +318,7 @@ window.createRepairEditor=({root,file,src,thumb,options,local,notify,changed})=>
   let html='<div class="rx-top"><b>已选区域 <span>'+items.length+' / '+limit+'</span></b>';
   if(z)html+=button('delete','删除当前')+button('erase','清空选区');
   html+='</div>';
-  if(!z)html+='<div class="rx-empty">'+(video?'在画面上框选水印。默认处理整段视频，换位置时可分段设置。':'矩形角标用框选，零散的小字可用画笔。')+'</div>';
+  if(!z)html+='<div class="rx-empty">'+(video?'在画面上框选水印。默认处理整段视频，换位置时可分段设置。':'在画面上框住角标，可单独提取白字。不规则形状可用画笔。')+'</div>';
   else{
    html+='<div class="rx-list">';
    for(const [i,item] of items.entries()){
@@ -322,14 +331,16 @@ window.createRepairEditor=({root,file,src,thumb,options,local,notify,changed})=>
    if(z.type!=='brush'){
     html+='<details class="rx-exact"'+(settings.querySelector('.rx-exact')?.open?' open':'')+'><summary>调整像素位置 <span>'+(r-x)+' × '+(b-y)+' px</span></summary>'+
      '<div class="rx-size">'+field('x','左侧',x,W-1,0,1)+field('y','顶部',y,H-1,0,1)+field('w','宽度',r-x,W-x,1,1)+field('h','高度',b-y,H-y,1,1)+'</div></details>'
-   }
-   if(video){
-    whiteTip=scan?'正在分析这个时间段，可取消。':z.ink?'绿色覆盖选中的字迹。调整位置或时间后请重新提取。':
-     z.white?(warning||'选框已调整。请重新提取，或改用整框修补。'):'深色背景上的固定白字，可先取样 5 帧，减少对画面的影响。';
-    const label=scan?'<span class="rx-progress">取样 0 / 5</span>':z.ink?'已选白字 · 占框内 '+z.ink.percent+'%':z.white?'等待提取':'整框修补';
+    const help=video?'深色背景上的固定白字，可先取样 5 帧，减少对画面的影响。':'深色背景上的白字可单独提取，保留字间细节。字迹周围请留一点空隙。';
+    const success=video?'绿色覆盖选中的字迹。调整位置或时间后请重新提取。':'绿色覆盖选中的字迹。请检查是否误选白色物体，调整选框后需重新提取。';
+    whiteTip=scan?(video?'正在分析这个时间段，可取消。':'正在从原图提取白字，可取消。'):z.ink?success:
+     z.white?(warning||'选框已调整。请重新提取，或改用整框修补。'):help;
+    const label=scan?'<span class="rx-progress">'+(video?'取样 0 / 5':'正在提取')+'</span>':z.ink?'已选白字 · 占框内 '+z.ink.percent+'%':z.white?'等待提取':'整框修补';
     html+='<div class="rx-white'+(z.white?' enabled':'')+'"><div class="rx-mode"><strong>'+label+'</strong>'+
      (scan?button('stopScan','取消'):z.ink?button('solid','改用整框'):(z.white?button('solid','整框'):'')+button('white',z.white?'重新提取':'提取白字'))+
      '</div><div class="rx-note" role="status"></div></div>';
+   }
+   if(video){
     html+='<div class="rx-interval">'+field('start','开始（秒）',seconds(z.start),seconds(duration),0,'any')+field('end','结束（秒）',seconds(z.end),seconds(duration),0,'any')+'</div>'+
      '<div class="rx-settime">'+button('start','从这里开始')+button('end','到这里结束')+'</div>'+
      '<div class="rx-cut">'+button('cut',icon('trim',16)+'从当前帧换位置')+'</div>'+

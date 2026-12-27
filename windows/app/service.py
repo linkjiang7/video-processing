@@ -216,6 +216,14 @@ def create_app(ws):
     def remove(ref):
         ws.drop(ref)
         return jsonify(ok=True)
+    @app.post(base+'photo-white/<ref>')
+    def photo_white(ref):
+        if not request.content_length or request.content_length > 1024:
+            abort(400)
+        record=ws.sources.get(ref)
+        if not record:abort(404)
+        path,info,_=record
+        return jsonify(media.photo_white(path,info,request.get_json()))
     @app.get(base+'source/<ref>')
     def source(ref):
         record=ws.sources.get(ref)

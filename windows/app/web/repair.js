@@ -26,40 +26,59 @@ globalThis.YXRepair=(()=>{
   if(w>4096||h>4096||w*h>262144)fail('请只框住一小块白字，大范围可分几个框处理')
  }
  function whiteText(frames,w,h){
+  if(frames.length!==5)fail('视频画面不完整，请重新取样');
+  return detectWhite(frames,w,h)
+ }
+ function photoWhite(image,item){
+  const [l,t,r,b]=box(item,image.width,image.height),w=r-l,h=b-t;
   whiteSize(w,h);
-  const n=w*h,hist=new Uint32Array(256);
-  if(frames.length!==5||frames.some(f=>f.length!==n*4))fail('视频画面不完整，请重新取样');
+  const canvas=new OffscreenCanvas(w,h);
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});
+  ctx.drawImage(image,l,t,w,h,0,0,w,h);
+  const rgba=ctx.getImageData(0,0,w,h).data;
+  canvas.width=canvas.height=1;
+  // Match the premultiplied samples used by the Windows and iOS decoders.
+  for(let i=0;i<rgba.length;i+=4){
+   if(rgba[i+3]!==255)for(let c=0;c<3;c++)rgba[i+c]=Math.round(rgba[i+c]*rgba[i+3]/255)
+  }
+  return detectWhite([rgba],w,h)
+ }
+ function detectWhite(frames,w,h){
+  whiteSize(w,h);
+  const n=w*h,hist=new Uint32Array(256),photo=frames.length===1;
+  if(frames.some(f=>f.length!==n*4))fail('选区画面不完整，请重新取样');
   for(let p=0;p<n;p++){
    let a=256,b=256;
    for(const f of frames){
     const i=p*4,v=Math.min(f[i],f[i+1],f[i+2]);
     if(v<a){b=a;a=v}else if(v<b)b=v
    }
-   hist[b]++
+   hist[photo?a:b]++
   }
   let mid=0,sum=0;
   while(mid<255&&(sum+=hist[mid])<=n/2)mid++;
   const level=Math.max(175,mid+42);
   if(level>245)fail('背景太亮，无法分清白字和背景。请改用整框修补');
-  const on=new Uint8Array(n),counts=[0,0,0,0,0],hits=[0,0,0,0,0];
+  const on=new Uint8Array(n),counts=frames.map(()=>0),hits=frames.map(()=>0);
   let total=0,edge=0;
   for(let p=0,i=0;p<n;p++,i+=4){
    let flags=0,votes=0;
-   for(let j=0;j<5;j++){
+   for(let j=0;j<frames.length;j++){
     const f=frames[j],v=Math.min(f[i],f[i+1],f[i+2]);
     if(v>=level&&Math.max(f[i],f[i+1],f[i+2])-v<=68){
      counts[j]++;votes++;flags|=1<<j
     }
    }
-   if(votes<4)continue;
+   if(votes<(photo?1:4))continue;
    on[p]=1;total++;
    if(p<w||p>=n-w||p%w===0||p%w===w-1)edge++;
-   for(let j=0;j<5;j++)if(flags&(1<<j))hits[j]++
+   for(let j=0;j<frames.length;j++)if(flags&(1<<j))hits[j]++
   }
-  if(total<Math.max(10,n*.002)||total<counts.sort((a,b)=>a-b)[2]*.34||Math.min(...hits)<total*.7){
+  if(total<10||total*500<n||total*100<counts.sort((a,b)=>a-b)[photo?0:2]*34||Math.min(...hits)*10<total*7){
+   if(photo)fail('未找到清晰的白字。请框紧字迹，或用画笔涂抹');
    fail('没有找到稳定的白字。请框紧角标，换位或淡入淡出时先分段')
   }
-  if(total>n*.38||edge>.12*(w+h-2)*2)fail('白色区域过多或紧贴选框，请给字迹留出一圈背景');
+  if(total*100>n*38||edge*100>24*(w+h-2))fail('白色区域过多或紧贴选框，请给字迹留出一圈背景');
   const stride=Math.ceil(w/8),packed=new Uint8Array(stride*h);
   let area=0;
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
@@ -71,7 +90,7 @@ globalThis.YXRepair=(()=>{
    }
    if(found){packed[y*stride+(x>>3)]|=128>>(x%8);area++}
   }
-  if(area>n*.62)fail('白字之间空隙太小，建议改用整框修补');
+  if(area*100>n*62)fail('白字之间空隙太小，建议改用整框修补');
   let data='';
   for(let i=0;i<packed.length;i+=4096)data+=String.fromCharCode(...packed.subarray(i,i+4096));
   return {w,h,bits:btoa(data),percent:Math.round(area*100/n)}
@@ -340,5 +359,5 @@ globalThis.YXRepair=(()=>{
   }else graph.push('[v'+current+']format=yuv420p[cleaned]');
   return graph.join(';')
  }
- return {apply,bounds,trace,videoGraph,whiteSize,whiteText,drawWhite}
+ return {apply,bounds,trace,videoGraph,whiteSize,whiteText,photoWhite,drawWhite}
 })();

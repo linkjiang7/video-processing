@@ -113,6 +113,15 @@ def open_pixels(path):
         pixels.info.clear()
         return pixels
 
+def photo_white(path, info, item):
+    if info['kind'] != 'image':
+        raise ValueError('请选择一张图片')
+    repair.photo_box(item, info['width'], info['height'])
+    with open_pixels(path) as pixels:
+        if pixels.size != (info['width'], info['height']):
+            raise ValueError('图片尺寸已变化，请重新添加')
+        return repair.photo_white(pixels, item)
+
 def opaque(im,color='#ffffff'):
     if im.mode == 'RGB': return im
     bg=Image.new('RGB',im.size,ImageColor.getrgb(color))

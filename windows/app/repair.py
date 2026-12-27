@@ -2,7 +2,7 @@
 import base64
 import math
 import re
-from PIL import Image, ImageDraw
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 MAX_STROKES = 48
 MAX_BOXES = 12
@@ -38,6 +38,53 @@ def rectangle(item, w, h):
     return box
 
 
+def photo_box(item, w, h):
+    if not isinstance(item, dict):
+        raise ValueError('请用矩形选区框住白字')
+    x, y, right, bottom = rectangle(item, w, h)
+    dx, dy = right-x, bottom-y
+    if min(dx, dy) < 8:
+        raise ValueError('选框太小，请在白字四周多留几像素')
+    if max(dx, dy) > 4096 or dx*dy > 262144:
+        raise ValueError('请只框住一小块白字，大范围可分几个框处理')
+    return x, y, right, bottom
+
+
+def photo_white(im, item):
+    """Only the packed mask leaves the processor. The crop is from the upright original."""
+    crop = im.crop(photo_box(item, *im.size))
+    if crop.mode == 'RGBA':
+        crop = crop.convert('RGBa')  # ignore hidden white in transparent pixels
+    r, g, b = crop.split()[:3]
+    low = ImageChops.darker(ImageChops.darker(r, g), b)
+    high = ImageChops.lighter(ImageChops.lighter(r, g), b)
+    w, h = crop.size
+    n = w*h
+    total = 0
+    for mid, freq in enumerate(low.histogram()):
+        total += freq
+        if total > n//2:
+            break
+    level = max(175, mid+42)
+    if level > 245:
+        raise ValueError('背景太亮，无法分清白字和背景。请改用整框修补')
+    light = low.point(lambda v: 255 if v >= level else 0)
+    neutral = ImageChops.subtract(high, low).point(lambda v: 255 if v <= 68 else 0)
+    raw = ImageChops.darker(light, neutral)
+    hits = raw.histogram()[255]
+    if hits < 10 or hits*500 < n:
+        raise ValueError('未找到清晰的白字。请框紧字迹，或用画笔涂抹')
+    edge = hits-raw.crop((1, 1, w-1, h-1)).histogram()[255]
+    if hits*100 > n*38 or edge*100 > 24*(w+h-2):
+        raise ValueError('白色区域过多或紧贴选框，请给字迹留出一圈背景')
+    mask = raw.filter(ImageFilter.MaxFilter(3))
+    area = mask.histogram()[255]
+    if area*100 > 62*n:
+        raise ValueError('白字之间空隙太小，建议改用整框修补')
+    packed = mask.convert('1', dither=Image.Dither.NONE).tobytes()
+    return dict(w=w, h=h, bits=base64.b64encode(packed).decode('ascii'), percent=(100*area+n//2)//n)
+
+
 def paint_mask(size, options, run):
     w, h = size
     mask = Image.new('L', size)
@@ -45,6 +92,12 @@ def paint_mask(size, options, run):
     stroke_work = 0
     for item in regions(options):
         run.check()
+        if item.get('white'):
+            x, y, right, bottom = photo_box(item, w, h)
+            selected = white_pixels(item, right-x, bottom-y, photo=True)
+            # Paste only selected pixels. A later stencil must not erase an overlapping brush.
+            mask.paste(255, (x, y, right, bottom), selected)
+            continue
         if item.get('type') != 'brush':
             x, y, right, bottom = rectangle(item, w, h)
             draw.rectangle((x, y, right-1, bottom-1), fill=255)
@@ -135,7 +188,7 @@ def image(im, options, run):
     return im
 
 
-def white_pixels(item, w, h):
+def white_pixels(item, w, h, *, photo=False):
     """Decode only bounded 1-bit masks. No file names or filter text come from the editor."""
     ink = item.get('ink')
     if not isinstance(ink, dict):
@@ -144,6 +197,8 @@ def white_pixels(item, w, h):
     if (any(type(v) is not int or not 8 <= v <= 4096 for v in (iw, ih))
             or iw*ih > 262144 or not isinstance(bits, str)):
         raise ValueError('白字选区无效，请重新提取')
+    if photo and (w, h) != (iw, ih):
+        raise ValueError('图片选区尺寸已改变，请重新提取白字')
     size = ((iw+7)//8)*ih
     if len(bits) != 4*((size+2)//3):
         raise ValueError('白字选区不完整，请重新提取')
@@ -157,6 +212,8 @@ def white_pixels(item, w, h):
     area = crop.histogram()[255]
     if not area or area > w*h*.7:
         raise ValueError('白字选区异常，请重新提取')
+    if photo:
+        return crop
     # Avoid very deep solid fills with removelogo. Measure the largest all-white
     # square using one row of state, independently of client-side checks.
     row = [0]*(w+1)
