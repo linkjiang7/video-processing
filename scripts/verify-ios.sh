@@ -123,6 +123,7 @@ expected = {name for path in Path.cwd().glob('YingXia*Tests/*.swift')
 if not (os.getenv('GITHUB_ACTIONS') == 'true' and os.getenv('RUNNER_ENVIRONMENT') == 'github-hosted'):
     expected.remove('testSavesEachPairAsOnePlayableLivePhotoInDisposableSimulator')
     expected.remove('testRepairEditorDrawUndoPreviewAndExport')
+    expected.remove('testRepairExtractsFixedWhiteLettersInEditor')
 missing = sorted(test for test in expected if test not in log)
 assert expected and not missing, ('Missing tests', missing)
 assert s['passedTests'] + s['skippedTests'] == len(expected), (s['passedTests'], s['skippedTests'], len(expected))

@@ -294,3 +294,42 @@ extension VideoTests {
         }
     }
 }
+
+extension VideoTests {
+    func testRepairWhiteInkPreservesGreenFeatureAndAudio() async throws {
+        let input = try await VideoFixture.make(in: makeFolder(), sound: true, whiteLetters: true)
+        let original = try Data(contentsOf: input)
+        var region = RepairRegion(rect: CGRect(x: 38.0 / 160, y: 20.0 / 96,
+                                                width: 84.0 / 160, height: 56.0 / 96),
+                                  end: 2, white: true)
+        let ink = try await WhiteSampler.extract(url: input, region: region)
+        XCTAssertTrue((10...45).contains(ink.percent))
+        XCTAssertTrue(ink.rows[28].contains { $0.contains(16) })
+        XCTAssertFalse(ink.rows[28].contains { $0.contains(42) })
+        region.ink = ink
+        let files = try await encode(.repairVideo, input: input) { $0.repairs = [region] }
+        for tick in [0, 17, 29, 30, 48, 58] {
+            let result = try await image(files[0], at: Double(tick) / 30)
+            try checkColor(result, channel: 1, x: 40)
+            for x in [27, 52] { try checkColor(result, channel: tick < 30 ? 0 : 2, x: x) }
+        }
+        try await checkTone(files[0], duration: 2, rate: 1, keepPitch: true)
+        XCTAssertEqual(try Data(contentsOf: input), original)
+        let pieces = try XCTUnwrap(region.split(at: 1))
+        XCTAssertTrue(pieces.0.needsInk && pieces.1.needsInk)
+        XCTAssertThrowsError(try RepairRegion.validate([pieces.0, pieces.1], duration: 2))
+        try RepairRegion.validate([pieces.0, pieces.1], duration: 2, editing: true)
+    }
+
+    func testRepairWhiteInkRejectsShortIntervalAndPlainFrames() async throws {
+        let input = try await VideoFixture.make(in: makeFolder())
+        let area = CGRect(x: 0.25, y: 0.2, width: 0.5, height: 0.6)
+        for duration: Double in [0.05, 2.0] {
+            let box = RepairRegion(rect: area, end: duration, white: true)
+            do {
+                _ = try await WhiteSampler.extract(url: input, region: box)
+                XCTFail("No stable text is present.")
+            } catch is MediaError {}
+        }
+    }
+}

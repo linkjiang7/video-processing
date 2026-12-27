@@ -10,7 +10,7 @@ enum VideoFixture {
     }
 
     static func make(in folder: URL, sound: Bool = false, portrait: Bool = false,
-                     moveStripe: Bool = false) async throws -> URL {
+                     moveStripe: Bool = false, whiteLetters: Bool = false) async throws -> URL {
         let stem = folder.appendingPathComponent(UUID().uuidString)
         let movie = stem.appendingPathExtension("mp4")
         let writer = try AVAssetWriter(outputURL: movie, fileType: .mp4)
@@ -31,7 +31,7 @@ enum VideoFixture {
                 }
                 try await Task.sleep(nanoseconds: 2_000_000)
             }
-            guard adaptor.append(try frame(secondHalf: i >= 30, moveStripe: moveStripe), withPresentationTime: CMTime(value: Int64(i), timescale: 30))
+            guard adaptor.append(try frame(secondHalf: i >= 30, moveStripe: moveStripe, whiteLetters: whiteLetters), withPresentationTime: CMTime(value: Int64(i), timescale: 30))
             else { throw writer.error ?? MediaError("无法生成测试帧。") }
         }
         input.markAsFinished()
@@ -65,7 +65,7 @@ enum VideoFixture {
         return combined
     }
 
-    private static func frame(secondHalf: Bool, moveStripe: Bool) throws -> CVPixelBuffer {
+    private static func frame(secondHalf: Bool, moveStripe: Bool, whiteLetters: Bool) throws -> CVPixelBuffer {
         var buffer: CVPixelBuffer?
         let result = CVPixelBufferCreate(kCFAllocatorDefault, 160, 96, kCVPixelFormatType_32BGRA, nil, &buffer)
         guard result == kCVReturnSuccess, let buffer else { throw MediaError("无法创建像素缓存。") }
@@ -75,6 +75,15 @@ enum VideoFixture {
         for y in 0..<96 {
             let row = base.advanced(by: y * CVPixelBufferGetBytesPerRow(buffer)).assumingMemoryBound(to: UInt32.self)
             for x in 0..<160 {
+                if whiteLetters {
+                    let stem = (52..<58).contains(x) || (102..<108).contains(x)
+                    let ends = (46..<64).contains(x) || (96..<114).contains(x)
+                    let white = (stem && (30..<66).contains(y)) ||
+                                (ends && ((30..<36).contains(y) || (60..<66).contains(y)))
+                    let green = (76..<84).contains(x) && (28..<68).contains(y)
+                    row[x] = white ? 0xffffffff : (green ? 0xff00ff00 : (secondHalf ? 0xff0000ff : 0xffff0000))
+                    continue
+                }
                 let marked = moveStripe && secondHalf ? x >= 136 : x < 24
                 row[x] = marked ? 0xff00ff00 : (secondHalf ? 0xff0000ff : 0xffff0000)
             }

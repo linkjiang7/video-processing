@@ -71,6 +71,8 @@ struct RepairPanel: View {
     @State private var loadError: String?
     @State private var previewError: String?
     @State private var hint: String?
+    @State private var whiteWarning: String?
+    @State private var sampling: RepairRegion?
 
     private var video: Bool { duration > 0 }
     private var limit: Int { video ? 12 : 48 }
@@ -115,6 +117,7 @@ struct RepairPanel: View {
             .buttonStyle(.bordered)
             .task(id: time) { await loadFrame(at: time) }
             .task(id: request) { await updatePreview(request) }
+            .task(id: sampling) { if let sampling { await analyze(sampling) } }
             if !options.repairs.isEmpty {
                 selection
             }
@@ -238,6 +241,7 @@ struct RepairPanel: View {
                 Button("清空", role: .destructive) { commit([], focus: nil) }
             }
             if video, let selected {
+                inkControl(selected)
                 Text("\(clockString(selected.start))  –  \(clockString(selected.end))")
                     .monospacedDigit()
                 HStack {
@@ -259,17 +263,90 @@ struct RepairPanel: View {
         }.buttonStyle(.bordered).font(.footnote)
     }
 
+    @ViewBuilder private func inkControl(_ region: RepairRegion) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                if sampling != nil {
+                    ProgressView().controlSize(.small)
+                    Text("正在取样 5 帧…")
+                    Spacer()
+                    Button("取消") { useBox(region) }
+                } else if let ink = region.ink {
+                    Text("白字占框内 \(ink.percent)%").bold().accessibilityIdentifier("repair.coverage")
+                    Spacer()
+                    Button("改用整框") { useBox(region) }
+                } else {
+                    Text(region.white ? "等待提取" : "整框修补").bold()
+                    Spacer()
+                    if region.white { Button("整框") { useBox(region) } }
+                    Button(region.white ? "重新提取" : "提取白字") { startSampling(region) }
+                        .accessibilityIdentifier("repair.white")
+                }
+            }
+            if let whiteWarning, region.needsInk {
+                Text(whiteWarning).foregroundStyle(.orange)
+            } else if region.ink != nil {
+                Text("绿色覆盖选中的字迹。调整位置或时间后请重新提取。").foregroundStyle(.secondary)
+            } else if region.needsInk && sampling == nil {
+                Text("请重新提取，或改用整框修补。").foregroundStyle(.secondary)
+            } else {
+                Text("适合深色背景上的固定白字。角标换位时请先分段。").foregroundStyle(.secondary)
+            }
+        }
+        .padding(10)
+        .background(Color.mint.opacity(0.09), in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    private func useBox(_ region: RepairRegion) {
+        var current = region
+        current.white = false
+        current.ink = nil
+        finish(current)
+    }
+
+    private func startSampling(_ region: RepairRegion) {
+        guard sampling == nil else { return }
+        var current = region
+        current.white = true
+        current.ink = nil
+        if current != region { finish(current) }
+        if !current.active(at: time) { seek((current.start * rate).rounded()) }
+        display = .edit
+        whiteWarning = nil
+        sampling = current
+    }
+
+    @MainActor private func analyze(_ region: RepairRegion) async {
+        let source = url
+        do {
+            let ink = try await WhiteSampler.extract(url: source, region: region)
+            try Task.checkCancellation()
+            guard sampling == region, source == url, selected == region,
+                  let index = options.repairs.firstIndex(of: region) else { return }
+            options.repairs[index].ink = ink
+            sampling = nil
+            hint = "已提取白字，点「修补预览」看效果。"
+        } catch {
+            guard !Task.isCancelled, sampling == region else { return }
+            sampling = nil
+            whiteWarning = (error as? MediaError)?.message ?? "视频取样失败，请重新提取或改用整框。"
+        }
+    }
+
     private var selectionTitle: String {
         guard let index = options.repairs.firstIndex(where: { $0.id == focus }) else { return "选择区域" }
         return "\(options.repairs[index].isBrush ? "笔画" : "选框") \(index + 1)"
     }
 
     private func regionLabel(_ region: RepairRegion, at index: Int) -> String {
-        let label = "\(region.isBrush ? "笔画" : "选框") \(index + 1)"
+        let kind = region.isBrush ? "笔画" : (region.needsInk ? "待提取" : (region.white ? "白字" : "选框"))
+        let label = "\(kind) \(index + 1)"
         return video ? "\(label) · \(clockString(region.start)) – \(clockString(region.end))" : label
     }
 
     private func choose(_ region: RepairRegion) {
+        sampling = nil
+        whiteWarning = nil
         focus = region.id
         mode = .adjust
         display = .edit
@@ -284,7 +361,11 @@ struct RepairPanel: View {
         var next = options.repairs
         if let index = next.firstIndex(where: { $0.id == region.id }) {
             if next[index] == region { return }
+            let old = next[index]
             next[index] = region
+            if old.rect != region.rect || old.start != region.start || old.end != region.end {
+                next[index].ink = nil
+            }
         } else {
             guard next.count < limit else { hint = "最多可添加 \(limit) 个选区。"; return }
             next.append(region)
@@ -307,7 +388,7 @@ struct RepairPanel: View {
         list.insert(next, at: index + 1)
         commit(list, focus: next.id)
         mode = .adjust
-        hint = "已分成两段。拖动新选框到水印的新位置，前面一段保持不变。"
+        hint = region.white ? "已分段。调整新位置后，请分别提取两段白字。" : "已分成两段。拖动新选框到水印的新位置，前面一段保持不变。"
     }
 
     private func deleteSelected() {
@@ -319,11 +400,13 @@ struct RepairPanel: View {
 
     private func commit(_ list: [RepairRegion], focus: UUID?) {
         do {
-            if !list.isEmpty { try RepairRegion.validate(list, duration: video ? duration : nil) }
+            if !list.isEmpty { try RepairRegion.validate(list, duration: video ? duration : nil, editing: true) }
         } catch {
             hint = error.localizedDescription
             return
         }
+        sampling = nil
+        whiteWarning = nil
         past.append(snapshot)
         if past.count > 48 { past.removeFirst() }
         future.removeAll()
@@ -347,6 +430,8 @@ struct RepairPanel: View {
     }
 
     private func restore(_ state: RepairSnapshot) {
+        sampling = nil
+        whiteWarning = nil
         options.repairs = state.regions
         focus = state.focus
         time = state.time
@@ -487,7 +572,20 @@ private struct RepairCanvas: View {
             let rect = CGRect(origin: screen(r.origin, area),
                               size: CGSize(width: r.width * area.width, height: r.height * area.height))
             let path = Path(rect)
-            context.fill(path, with: .color(tint.opacity(0.2)))
+            if let ink = region.ink {
+                let dx = rect.width / CGFloat(ink.width), dy = rect.height / CGFloat(ink.height)
+                var glyphs = Path()
+                for (y, runs) in ink.rows.enumerated() {
+                    for run in runs {
+                        glyphs.addRect(CGRect(x: rect.minX + CGFloat(run.lowerBound) * dx,
+                                             y: rect.minY + CGFloat(y) * dy,
+                                             width: CGFloat(run.count) * dx, height: dy))
+                    }
+                }
+                context.fill(glyphs, with: .color(Color.mint.opacity(0.85)), style: FillStyle(antialiased: false))
+            } else {
+                context.fill(path, with: .color((region.needsInk ? Color.orange : tint).opacity(0.2)))
+            }
             context.stroke(path, with: .color(.black.opacity(0.55)), lineWidth: 3.5)
             context.stroke(path, with: .color(tint), lineWidth: 2)
             if mode == .adjust && active {
@@ -520,6 +618,7 @@ private struct RepairCanvas: View {
         case .box:
             var mark = draft ?? RepairRegion(end: duration)
             mark.rect = rectangle(first, point)
+            if mark.rect != current.rect { mark.ink = nil }
             draft = mark
         case .brush:
             var stroke = draft ?? RepairRegion(points: [first], radius: radius)

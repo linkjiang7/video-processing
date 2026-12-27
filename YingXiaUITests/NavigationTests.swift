@@ -30,6 +30,30 @@ final class NavigationTests: XCTestCase {
 
     #if YINGXIA_CI_PHOTOS && targetEnvironment(simulator)
     @MainActor
+    func testRepairExtractsFixedWhiteLettersInEditor() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-verifySyntheticWhite", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        app.launch()
+        let canvas = app.descendants(matching: .any).matching(identifier: "repair.canvas").firstMatch
+        XCTAssertTrue(canvas.waitForExistence(timeout: 60), app.debugDescription)
+        let start = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.21, dy: 0.16))
+        let end = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.79, dy: 0.84))
+        start.press(forDuration: 0.12, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.15)
+        let button = app.buttons["repair.white"]
+        XCTAssertTrue(reveal(button, in: app), app.debugDescription)
+        button.tap()
+        let status = app.descendants(matching: .any).matching(identifier: "repair.coverage").firstMatch
+        XCTAssertTrue(status.waitForExistence(timeout: 30), app.debugDescription)
+        capture("RepairWhite")
+        let process = app.buttons["process"]
+        XCTAssertTrue(process.isEnabled)
+        process.tap()
+        XCTAssertTrue(app.navigationBars["处理完成"].waitForExistence(timeout: 90), app.debugDescription)
+        capture("RepairWhiteExport")
+    }
+
+    @MainActor
     func testRepairEditorDrawUndoPreviewAndExport() throws {
         continueAfterFailure = false
         let app = XCUIApplication()

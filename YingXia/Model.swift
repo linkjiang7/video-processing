@@ -65,7 +65,7 @@ enum Tool: String, CaseIterable, Identifiable, Sendable {
         case .shrink: return "按 KB 或画质导出"
         case .privacy: return "移除定位与拍摄信息"
         case .repairImage: return "框选或用画笔局部修补"
-        case .repairVideo: return "框选角标，支持分段换位"
+        case .repairVideo: return "框选、提取白字或分段换位"
         case .stitch: return "横向或竖向排列"
         case .reverse: return "倒序播放画面和声音"
         case .gif: return "截取片段，生成动图"

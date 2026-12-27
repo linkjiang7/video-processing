@@ -3,6 +3,106 @@ import Foundation
 import CoreGraphics
 #endif
 
+/// Immutable row runs shared by the editor, the preview and both NV12 planes.
+/// Detect fixed pale lettering in five crops. The clean image is never used.
+struct WhiteStencil: Equatable, Sendable {
+    let width: Int
+    let height: Int
+    let rows: [[Range<Int>]]
+    let percent: Int
+
+    static func check(_ w: Int, _ h: Int) throws {
+        guard w >= 8, h >= 8 else { throw MediaError("选框太小，请在白字周围留几像素。") }
+        guard w <= 4096, h <= 4096, w * h <= 262_144 else {
+            throw MediaError("请只框住一小块白字，大范围可分几个框处理。")
+        }
+    }
+
+    static func detect(width w: Int, height h: Int, frames: [[UInt8]]) throws -> Self {
+        try check(w, h)
+        let count = w * h
+        guard frames.count == 5, frames.allSatisfy({ $0.count == count * 4 }) else {
+            throw MediaError("取样不完整，请重新提取白字。")
+        }
+        var histogram = [Int](repeating: 0, count: 256)
+        for p in 0..<count {
+            if p % 4096 == 0 { try Task.checkCancellation() }
+            let i = p * 4
+            var a = 256, b = 256
+            for f in frames {
+                let v = Int(min(f[i], f[i + 1], f[i + 2]))
+                if v < a { b = a; a = v } else if v < b { b = v }
+            }
+            histogram[b] += 1
+        }
+        var sum = 0, mid = 0
+        for i in 0..<256 {
+            sum += histogram[i]
+            if sum > count / 2 { mid = i; break }
+        }
+        let level = max(175, mid + 42)
+        guard level <= 245 else { throw MediaError("背景太亮，无法分清白字和背景。请改用整框修补。") }
+        var votes = [UInt8](repeating: 0, count: count)
+        var lights = [Int](repeating: 0, count: 5), hits = lights
+        var edge = 0, selected = 0
+        for (j, frame) in frames.enumerated() {
+            try Task.checkCancellation()
+            for p in 0..<count {
+                let i = p * 4
+                let v = min(frame[i], frame[i + 1], frame[i + 2])
+                if Int(v) >= level && max(frame[i], frame[i + 1], frame[i + 2]) - v <= 68 {
+                    votes[p] |= UInt8(1 << j)
+                    lights[j] += 1
+                }
+            }
+        }
+        var expanded = [Bool](repeating: false, count: count)
+        for p in 0..<count where votes[p].nonzeroBitCount >= 4 {
+            let x = p % w, y = p / w
+            selected += 1
+            if x == 0 || y == 0 || x == w - 1 || y == h - 1 { edge += 1 }
+            for j in 0..<5 where votes[p] & UInt8(1 << j) != 0 { hits[j] += 1 }
+            for row in max(0, y - 1)...min(y + 1, h - 1) {
+                for col in max(0, x - 1)...min(x + 1, w - 1) { expanded[row * w + col] = true }
+            }
+        }
+        guard selected >= 10, selected * 500 >= count,
+              selected * 100 >= lights.sorted()[2] * 34, (hits.min() ?? 0) * 10 >= selected * 7 else {
+            throw MediaError("没有找到稳定的白字。请框紧角标，换位或淡入淡出时先分段。")
+        }
+        guard selected * 100 <= count * 38, edge * 100 <= (w + h - 2) * 24 else {
+            throw MediaError("白色区域过多或紧贴选框，请在周围留一圈背景。")
+        }
+        var rows = [[Range<Int>]](repeating: [], count: h)
+        var area = 0
+        for y in 0..<h {
+            try Task.checkCancellation()
+            var x = 0
+            while x < w {
+                if !expanded[y * w + x] { x += 1; continue }
+                let start = x
+                while x < w && expanded[y * w + x] { x += 1 }
+                rows[y].append(start..<x)
+                area += x - start
+            }
+        }
+        guard area * 100 <= count * 62 else { throw MediaError("白字之间空隙太小，请改用整框修补。") }
+        return Self(width: w, height: h, rows: rows, percent: (area * 100 + count / 2) / count)
+    }
+
+    func draw(x0: Int, y0: Int, x1: Int, y1: Int, add: (Int, Int, Int) throws -> Void) throws {
+        let dx = x1 - x0, dy = y1 - y0
+        func limit(_ column: Int) -> Int {
+            x0 + Int(ceil(Double(column * dx) / Double(width) - 0.5))
+        }
+        for line in 0..<dy {
+            if line % 32 == 0 { try Task.checkCancellation() }
+            let y = (2 * line + 1) * height / (2 * dy)
+            for run in rows[y] { try add(y0 + line, limit(run.lowerBound), limit(run.upperBound)) }
+        }
+    }
+}
+
 /// Coordinates refer to the displayed, upright frame. The origin is the top left.
 /// Brush radii are fractions of the shorter side. Video intervals exclude the end.
 struct RepairRegion: Identifiable, Equatable, Sendable {
@@ -12,6 +112,9 @@ struct RepairRegion: Identifiable, Equatable, Sendable {
     var radius: CGFloat = 0
     var start: Double = 0
     var end: Double = 0
+    var white = false
+    var ink: WhiteStencil?
+    var needsInk: Bool { white && ink == nil }
 
     var isBrush: Bool { !points.isEmpty }
 
@@ -25,14 +128,18 @@ struct RepairRegion: Identifiable, Equatable, Sendable {
         first.end = time
         next.start = time
         next.id = UUID()
+        first.ink = nil
+        next.ink = nil
         return (first, next)
     }
 
-    static func validate(_ regions: [Self], duration: Double?) throws {
+    static func validate(_ regions: [Self], duration: Double?, editing: Bool = false) throws {
         let limit = duration == nil ? 48 : 12
         guard !regions.isEmpty else { throw MediaError("请先框选需要修补的位置。") }
         guard regions.count <= limit else { throw MediaError("最多可添加 \(limit) 个选区。") }
         for region in regions {
+            if region.needsInk && !editing { throw MediaError("请重新提取白字，或改用整框修补。") }
+            if region.isBrush && region.white { throw MediaError("请用矩形框选白字。") }
             if let duration {
                 guard duration.isFinite, !region.isBrush, region.start >= 0,
                       region.start < region.end, region.end <= duration + 0.000001 else {
@@ -141,7 +248,11 @@ struct RepairMask {
                 let x1 = max(x0 + 1, Int(ceil(r.maxX * w - 0.000001)))
                 let y0 = min(height - 1, Int(floor(r.minY * h + 0.000001)))
                 let y1 = min(height, max(y0 + 1, Int(ceil(r.maxY * h - 0.000001))))
-                for y in y0..<y1 { try add(y, x0, x1) }
+                if let ink = region.ink, region.white {
+                    try ink.draw(x0: x0, y0: y0, x1: x1, y1: y1, add: add)
+                } else {
+                    for y in y0..<y1 { try add(y, x0, x1) }
+                }
             }
         }
         var covered = [UInt8](repeating: 0, count: width * height)

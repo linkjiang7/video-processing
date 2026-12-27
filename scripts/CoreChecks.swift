@@ -6,6 +6,31 @@ import CoreGraphics
 @main
 enum CoreChecks {
     static func repairChecks() throws {
+        var images = [[UInt8]](repeating: [UInt8](repeating: 35, count: 20 * 16 * 4), count: 5)
+        for i in 0..<5 {
+            for x in 0..<20 {
+                for y in 0..<16 {
+                    let fixed = (4...6).contains(x) && (3...12).contains(y)
+                    let transient = x == 12 + i && (5...9).contains(y)
+                    if fixed || transient {
+                        for c in 0..<3 { images[i][4 * (y * 20 + x) + c] = 220 }
+                    }
+                }
+            }
+        }
+        let ink = try WhiteStencil.detect(width: 20, height: 16, frames: images)
+        precondition(ink.rows[7] == [3..<8] && ink.rows[1].isEmpty)
+        let inkBox = RepairRegion(rect: CGRect(x: 0, y: 0, width: 0.5, height: 0.5), end: 1, white: true, ink: ink)
+        let inkMask = try RepairMask(width: 40, height: 32, regions: [inkBox])
+        var plane = [UInt8](repeating: 32, count: 40 * 32)
+        plane[7 * 40 + 5] = 245
+        plane[7 * 40 + 13] = 106
+        try plane.withUnsafeMutableBytes { try inkMask.apply(to: $0, stride: 40, channels: 1) }
+        precondition(plane[7 * 40 + 5] == 32 && plane[7 * 40 + 13] == 106)
+        for level: UInt8 in [18, 240] {
+            let uniform = [[UInt8]](repeating: [UInt8](repeating: level, count: 20 * 16 * 4), count: 5)
+            precondition((try? WhiteStencil.detect(width: 20, height: 16, frames: uniform)) == nil)
+        }
         let box = RepairRegion(rect: CGRect(x: 0, y: 0, width: 0.4, height: 0.4), end: 2)
         let intersection = RepairRegion(rect: CGRect(x: 0.2, y: 0.1, width: 0.4, height: 0.3))
         let line = RepairRegion(points: [CGPoint(x: 0.05, y: 0.95), CGPoint(x: 0.95, y: 0.05)], radius: 0.04)

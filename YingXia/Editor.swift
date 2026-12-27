@@ -65,11 +65,12 @@ struct Editor: View {
         }
         #if YINGXIA_CI_PHOTOS && targetEnvironment(simulator)
         .task {
+            let verifyWhite = ProcessInfo.processInfo.arguments.contains("-verifySyntheticWhite")
             guard tool == .repairVideo, selection == nil,
-                  ProcessInfo.processInfo.arguments.contains("-verifySyntheticRepair") else { return }
+                  verifyWhite || ProcessInfo.processInfo.arguments.contains("-verifySyntheticRepair") else { return }
             do {
                 let scratch = try Workspace.makeFolder()
-                let movie = try await VideoFixture.make(in: scratch, moveStripe: true)
+                let movie = try await VideoFixture.make(in: scratch, moveStripe: true, whiteLetters: verifyWhite)
                 load(files: [movie])
             } catch { show(error) }
         }
@@ -207,7 +208,7 @@ struct Editor: View {
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent).controlSize(.large)
-                .disabled(tool.repairs && options.repairs.isEmpty)
+                .disabled(tool.repairs && (options.repairs.isEmpty || options.repairs.contains(where: \.needsInk)))
                 .accessibilityIdentifier("process")
             }
         }

@@ -1,6 +1,63 @@
+import AVFoundation
 import CoreGraphics
 import CoreVideo
 import Foundation
+
+/// Read only five frames from the selected interval, in display orientation.
+/// The encoder reuses the resulting stencil instead of guessing per frame.
+enum WhiteSampler {
+    static func extract(url: URL, region: RepairRegion) async throws -> WhiteStencil {
+        guard !region.isBrush, region.start >= 0, region.end > region.start,
+              region.end.isFinite else { throw MediaError("请选择有效的时间段。") }
+        try RepairRegion.validate([region], duration: region.end, editing: true)
+        let movie = AVURLAsset(url: url)
+        guard let track = try await movie.loadTracks(withMediaType: .video).first else {
+            throw MediaError("无法读取视频画面。")
+        }
+        let nominal = Double(try await track.load(.nominalFrameRate))
+        let fps = nominal.isFinite && nominal > 0 ? nominal : 30.0
+        let span = region.end - region.start
+        guard span + 0.000001 >= 5 / fps else {
+            throw MediaError("这一段不足 5 帧，请延长时间段或改用整框。")
+        }
+        let reader = AVAssetImageGenerator(asset: movie)
+        reader.appliesPreferredTrackTransform = true
+        reader.maximumSize = CGSize(width: 3840, height: 3840)
+        reader.requestedTimeToleranceBefore = .zero
+        reader.requestedTimeToleranceAfter = .zero
+        var frames: [[UInt8]] = []
+        var w = 0, h = 0
+        for index in 0..<5 {
+            try Task.checkCancellation()
+            let seconds = region.start + (Double(index) + 0.5) * span / 5
+            let target = CMTime(seconds: seconds, preferredTimescale: 60_000)
+            let frame = try await reader.image(at: target).image
+            try Task.checkCancellation()
+            let rect = region.rect
+            let x0 = Int(floor(rect.minX * CGFloat(frame.width) + 0.000001))
+            let y0 = Int(floor(rect.minY * CGFloat(frame.height) + 0.000001))
+            let x1 = min(frame.width, Int(ceil(rect.maxX * CGFloat(frame.width) - 0.000001)))
+            let y1 = min(frame.height, Int(ceil(rect.maxY * CGFloat(frame.height) - 0.000001)))
+            if index == 0 { w = x1 - x0; h = y1 - y0 }
+            try WhiteStencil.check(w, h)
+            guard w == x1 - x0, h == y1 - y0,
+                  let crop = frame.cropping(to: CGRect(x: x0, y: y0, width: w, height: h)) else {
+                throw MediaError("取样画面尺寸不一致，请检查选框。")
+            }
+            let surface = try ImageEngine.canvas(width: w, height: h, alpha: true)
+            surface.draw(crop, in: CGRect(x: 0, y: 0, width: w, height: h))
+            guard let bytes = surface.data else { throw MediaError("无法读取白字选区。") }
+            var packed: [UInt8] = []
+            packed.reserveCapacity(w * h * 4)
+            for row in 0..<h {
+                let start = bytes.advanced(by: row * surface.bytesPerRow)
+                packed.append(contentsOf: UnsafeRawBufferPointer(start: start, count: w * 4))
+            }
+            frames.append(packed)
+        }
+        return try WhiteStencil.detect(width: w, height: h, frames: frames)
+    }
+}
 
 enum RepairPixels {
     static func render(_ image: CGImage, regions: [RepairRegion], alpha: Bool) throws -> CGImage {
