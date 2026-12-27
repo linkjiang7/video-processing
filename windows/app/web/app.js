@@ -9,7 +9,7 @@ const deck={
  privacy:['清除 EXIF','移除位置、设备和拍摄信息','image','green','去除 隐私 gps 元数据 照片','清除信息'],
  repairImage:['图片去水印','框选或用画笔涂抹小角标','image','green','去水印 水印 修复 修补 去除 消除 擦除 文字 贴纸 日期 logo','导出修补图片'],
  stitch:['长图拼接','横向或纵向拼接多张图片','image','green','合并 拼图','拼接图片'],
- repairVideo:['视频去水印','框选水印，支持分段换位置','video','blue','去水印 水印 修复 修补 去除 消除 擦除 角标 台标 logo','导出修补视频'],
+ repairVideo:['视频去水印','框选、提取白字或分段换位','video','blue','去水印 水印 修复 修补 去除 消除 擦除 角标 台标 logo','导出修补视频'],
  reverse:['视频倒放','反向播放画面和声音','video','blue','倒播 逆放 反转','倒放视频'],
  gif:['视频转 GIF','截取片段，生成循环动图','video','blue','表情包 动画','生成 GIF'],
  extract:['视频提取音频','单独保存视频中的声音','video','blue','音乐 分离 mp3 导出','提取音频'],
@@ -327,7 +327,7 @@ function summary(j,full=false){
 function renderTask(){
  const el=$('#task');if(!el||!tool)return;
  const j=jobs[active];
- el.innerHTML=(j?summary(j):'')+(busy(j)?'':button('run',deck[tool][5]+(files.length>1&&tool!=='stitch'?`（${files.length} 项）`:''),'go','primary execute',!files.length||loading||locked||repairing()&&!prefs.regions?.length||tool==='stitch'&&files.length<2?'disabled':''))
+ el.innerHTML=(j?summary(j):'')+(busy(j)?'':button('run',deck[tool][5]+(files.length>1&&tool!=='stitch'?`（${files.length} 项）`:''),'go','primary execute',!files.length||loading||locked||repairing()&&(!prefs.regions?.length||prefs.regions.some(z=>z.white&&!z.ink))||tool==='stitch'&&files.length<2?'disabled':''))
 }
 function historyView(){
  $('#screen').innerHTML=top('任务记录',local?button('clearResults','清理已结束任务','','ghost end'):'<span class="subtitle">仅保留本次运行记录</span>')+'<div id="history"></div>';
@@ -493,7 +493,7 @@ function help(){
  modal('使用帮助',`<h3>选择工具，添加文件，调整参数</h3><p>${cfg.remote?'文件经局域网发送到电脑处理，请在断开前下载结果。':'所有工具在本机运行。输出另存为新文件，遇到同名文件自动编号。可在任务记录中查看本次处理进度。'}</p>
  <p>实况、GIF、音频裁剪和去水印每次选择一个文件。其他工具一次最多选择 100 个文件。浏览器可能无法预览某些编码，但仍可以尝试导出。</p>${liveHelp}
  <h3>压缩和清理隐私</h3><p>数字越小的目标体积通常会损失更多细节，视频目标值为估算值。清理 EXIF 不会移除画面和文件名里的个人信息。</p>
- <h3>局部去水印</h3><p>请仅处理有权编辑的素材。画面上拖动框选，可在图片上涂抹。点击「前后对比」查看局部效果。视频中途换位置时，停在新位置出现的第一帧，点「从当前帧换位置」，再拖动新框。不会自动追踪移动水印。预览按缩小画面估算，请保存后检查成品。</p>
+ <h3>局部去水印</h3><p>请仅处理有权编辑的素材。画面上拖动框选，可在图片上涂抹。点击「前后对比」查看局部效果。视频中途换位置时，停在新位置出现的第一帧，点「从当前帧换位置」，再拖动新框。固定白字可在分段后逐框点击「提取白字」。绿色表示字迹附近的修补范围，百分比表示选框中的面积占比。改动选框或时间后需要重新提取，也可改用整框。不会自动追踪移动水印。预览按缩小画面估算，请保存后检查成品。</p>
  <h3>映匣 1.2</h3><p>${local?'此版本全部在设备上处理。请及时保存结果，离开或刷新后任务会被清空。图片支持读取 HEIC，输出 JPG、PNG、WebP、BMP、TIFF、GIF。采用 FFmpeg.wasm、libheif 和 fflate。':'基于 FFmpeg、Pillow 和 WebView2 构建。使用手机连接时，请仅在可信的私人 Wi-Fi 下分享本次访问码。'}</p>`)
 }
 async function mobile(op='state'){

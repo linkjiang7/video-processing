@@ -64,7 +64,7 @@ window.createRepairEditor=({root,file,src,thumb,options,local,notify,changed})=>
   const sc=w/(canvas.getBoundingClientRect().width||w);
   const visible=items.filter(active);
   if(view!=='edit'){
-   if(visible.length)try{YXRepair.apply(ctx,visible);lastError=''}catch(e){signal(e.message)}
+   if(visible.length)try{validateInk();YXRepair.apply(ctx,visible);lastError=''}catch(e){signal(e.message)}
    if(view==='compare'){
     const at=Math.round(w*split);
     ctx.clearRect(0,0,at,h);
@@ -89,7 +89,11 @@ window.createRepairEditor=({root,file,src,thumb,options,local,notify,changed})=>
     YXRepair.trace(ctx,z,w,h);ctx.restore();continue
    }
    const x=z.x*w,y=z.y*h,dx=z.w*w,dy=z.h*h;
-   ctx.fillStyle=selected?'#13ccbf32':'#5d78ff29';ctx.fillRect(x,y,dx,dy);
+   if(z.ink&&z.ink.key===keyFor(z)){
+    ctx.save();ctx.globalAlpha=.8;YXRepair.drawWhite(ctx,z,w,h);ctx.restore()
+   }else{
+    ctx.fillStyle=z.white?'#ffab4144':selected?'#13ccbf32':'#5d78ff29';ctx.fillRect(x,y,dx,dy)
+   }
    ctx.lineWidth=3.7*sc;ctx.strokeStyle='#16254696';ctx.strokeRect(x,y,dx,dy);
    ctx.lineWidth=1.8*sc;ctx.strokeStyle=col;ctx.strokeRect(x,y,dx,dy);
    if(selected){
@@ -98,7 +102,7 @@ window.createRepairEditor=({root,file,src,thumb,options,local,notify,changed})=>
      ctx.beginPath();ctx.arc(a,b,4.2*sc,0,Math.PI*2);ctx.fill();ctx.stroke()
     }
    }
-   if(dx>=28*sc&&dy>=23*sc){
+   if(!z.ink&&dx>=28*sc&&dy>=23*sc){
     ctx.fillStyle='#142747d6';ctx.fillRect(x+4*sc,y+4*sc,18*sc,16*sc);
     ctx.fillStyle=col;ctx.font='bold '+11*sc+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
     ctx.fillText(String(i+1),x+13*sc,y+12*sc)
@@ -189,11 +193,105 @@ window.createRepairEditor=({root,file,src,thumb,options,local,notify,changed})=>
   m.src=thumb
  }
 
+ // Use a second muted element, so taking samples never scrubs the editor
+ // or changes the time chosen by the user. Discard stale results on any edit.
+ let scan=null,warning='';
+ let whiteTip='';
+ const keyFor=z=>[z.x,z.y,z.w,z.h,z.start,z.end].join('/');
+ function stopScan(){
+  scan?.abort();scan=null
+ }
+ function validateInk(){
+  for(const [i,z] of items.entries()){
+   if(z.white&&!z.ink)throw Error('选区 '+(i+1)+' 需要重新提取白字或改用整框')
+  }
+ }
+ function waitMedia(player,event,signal){
+  return new Promise((resolve,reject)=>{
+   const cleanup=()=>{
+    clearTimeout(timer);
+    player.removeEventListener(event,ok);
+    player.removeEventListener('error',bad);
+    signal.removeEventListener('abort',bad)
+   };
+   const ok=()=>{cleanup();resolve()};
+   const bad=()=>{cleanup();reject(Error('无法读取视频取样，请重新提取或改用整框'))};
+   const timer=setTimeout(bad,12000);
+   player.addEventListener(event,ok);
+   player.addEventListener('error',bad);
+   signal.addEventListener('abort',bad,{once:true});
+   if(signal.aborted)bad()
+  })
+ }
+ async function sampleWhite(z,signal){
+  if(z.end-z.start<dt*5-.000001)throw Error('这一段不足 5 帧，请延长时间段或改用整框');
+  const player=document.createElement('video'),canvas=document.createElement('canvas');
+  const frames=[];
+  let sw=0,sh=0;
+  const take=frame=>{
+   const iw=frame.videoWidth||frame.width,ih=frame.videoHeight||frame.height;
+   const [l,t,r,b]=YXRepair.bounds(z,iw,ih);
+   if(!frames.length){
+    sw=r-l;sh=b-t;YXRepair.whiteSize(sw,sh);
+    canvas.width=sw;canvas.height=sh
+   }
+   const pen=canvas.getContext('2d',{willReadFrequently:true});
+   pen.drawImage(frame,l,t,r-l,b-t,0,0,sw,sh);
+   frames.push(pen.getImageData(0,0,sw,sh).data)
+  };
+  try{
+   if(!fallback){
+    player.preload='auto';player.muted=true;player.playsInline=true;
+    const loaded=waitMedia(player,'loadeddata',signal);
+    player.src=src;await loaded
+   }
+   for(let i=0;i<5;i++){
+    if(signal.aborted)return;
+    const t=z.start+(i+.5)*(z.end-z.start)/5;
+    if(fallback){
+     const blob=local?await local.frame(file.id,t):await fetch(thumb+'&t='+t,{signal}).then(r=>{if(!r.ok)throw Error();return r.blob()});
+     const shot=await createImageBitmap(blob);
+     try{take(shot)}finally{shot.close()}
+    }else{
+     const at=waitMedia(player,'seeked',signal);
+     player.currentTime=t;await at;take(player)
+    }
+    if(!signal.aborted){
+     const count=settings?.querySelector('.rx-progress');
+     if(count)count.textContent='取样 '+(i+1)+' / 5'
+    }
+   }
+   return {...YXRepair.whiteText(frames,sw,sh),key:keyFor(z)}
+  }finally{
+   player.removeAttribute('src');player.load();canvas.width=canvas.height=1
+  }
+ }
+ async function scanWhite(z){
+  if(scan||!z||!video)return;
+  pause();
+  if(!active(z))seek(z.start);
+  store(state());z.white=true;delete z.ink;view='edit';pan=false;warning='';
+  update();
+  const token=scan=new AbortController();
+  panel();
+  try{
+   const data=await sampleWhite(z,token.signal);
+   if(!destroyed&&scan===token&&data&&point()===z)z.ink=data
+  }catch(e){
+   if(!destroyed&&scan===token)warning=e.message||'取样失败，请重新提取或改用整框'
+  }finally{
+   if(!destroyed&&scan===token){
+    scan=null;update();
+    if(z.ink)notify('已提取白字，点「前后对比」查看')
+   }
+  }
+ }
+
  function setTool(){
   for(const k of ['edit','compare','result']){
    const button=btn(k);
    button.setAttribute('aria-pressed',String(view===k));
-   button.disabled=!items.length&&k!=='edit'
+   button.disabled=(!items.length||items.some(z=>z.white&&!z.ink))&&k!=='edit'
   }
   for(const k of ['rect','brush','pan']){
    if(btn(k))btn(k).setAttribute('aria-pressed',String((k==='pan'?pan:tool===k&&!pan)&&view==='edit'))
@@ -215,7 +313,7 @@ window.createRepairEditor=({root,file,src,thumb,options,local,notify,changed})=>
   else{
    html+='<div class="rx-list">';
    for(const [i,item] of items.entries()){
-    const name=(item.type==='brush'?'画笔 ':'选区 ')+(i+1);
+    const name=(item.type==='brush'?'画笔 ':item.white?(item.ink?'白字 ':'待提取 '):'选区 ')+(i+1);
     html+='<button data-wm="pick" data-zone="'+i+'" aria-pressed="'+(i===hot)+'">'+name+'</button>'
    }
    html+='</div>';
@@ -226,6 +324,12 @@ window.createRepairEditor=({root,file,src,thumb,options,local,notify,changed})=>
      '<div class="rx-size">'+field('x','左侧',x,W-1,0,1)+field('y','顶部',y,H-1,0,1)+field('w','宽度',r-x,W-x,1,1)+field('h','高度',b-y,H-y,1,1)+'</div></details>'
    }
    if(video){
+    whiteTip=scan?'正在分析这个时间段，可取消。':z.ink?'绿色覆盖选中的字迹。调整位置或时间后请重新提取。':
+     z.white?(warning||'选框已调整。请重新提取，或改用整框修补。'):'深色背景上的固定白字，可先取样 5 帧，减少对画面的影响。';
+    const label=scan?'<span class="rx-progress">取样 0 / 5</span>':z.ink?'已选白字 · 占框内 '+z.ink.percent+'%':z.white?'等待提取':'整框修补';
+    html+='<div class="rx-white'+(z.white?' enabled':'')+'"><div class="rx-mode"><strong>'+label+'</strong>'+
+     (scan?button('stopScan','取消'):z.ink?button('solid','改用整框'):(z.white?button('solid','整框'):'')+button('white',z.white?'重新提取':'提取白字'))+
+     '</div><div class="rx-note" role="status"></div></div>';
     html+='<div class="rx-interval">'+field('start','开始（秒）',seconds(z.start),seconds(duration),0,'any')+field('end','结束（秒）',seconds(z.end),seconds(duration),0,'any')+'</div>'+
      '<div class="rx-settime">'+button('start','从这里开始')+button('end','到这里结束')+'</div>'+
      '<div class="rx-cut">'+button('cut',icon('trim',16)+'从当前帧换位置')+'</div>'+
@@ -233,6 +337,7 @@ window.createRepairEditor=({root,file,src,thumb,options,local,notify,changed})=>
    }
   }
   settings.innerHTML=html;
+  const note=settings.querySelector('.rx-note');if(note)note.textContent=whiteTip;
   settings.onclick=e=>{const b=e.target.closest('[data-wm]');if(b)action(b)};
   settings.onchange=e=>{
    const input=e.target,k=input.dataset.geom,z=point();
@@ -249,6 +354,8 @@ window.createRepairEditor=({root,file,src,thumb,options,local,notify,changed})=>
   timing()
  }
  function update(){
+  if(scan)stopScan();
+  for(const z of items)if(z.ink&&z.ink.key!==keyFor(z))delete z.ink;
   if(!items.length){view='edit';hot=-1}
   if(hot>=items.length)hot=items.length-1;
   options.regions=items;
@@ -278,6 +385,7 @@ window.createRepairEditor=({root,file,src,thumb,options,local,notify,changed})=>
  function action(b){
   if(destroyed||b.disabled)return;
   const k=b.dataset.wm,z=point();
+  if(k!=='white')warning='';
   if(k==='play'){
    if(!m.paused){pause();return}
    if(m.ended||time>=duration-.0001)seek(0);
@@ -315,6 +423,10 @@ window.createRepairEditor=({root,file,src,thumb,options,local,notify,changed})=>
    update();return
   }
   if(!z)return;
+  if(k==='white'){scanWhite(z);return}
+  if(k==='solid'||k==='stopScan'){
+   stopScan();store(state());delete z.white;delete z.ink;warning='';view='edit';update();return
+  }
   if(k==='start'||k==='end'){setTime(k,time);return}
   if(k==='cut'){
    if(items.length>=limit){notify('最多可以设置 '+limit+' 个选区',true);return}
@@ -362,7 +474,7 @@ window.createRepairEditor=({root,file,src,thumb,options,local,notify,changed})=>
  }
 
  canvas.onpointerdown=e=>{
-  if(!ready||drag||!e.isPrimary||e.button!==0||view==='result')return;
+  if(scan||!ready||drag||!e.isPrimary||e.button!==0||view==='result')return;
   e.preventDefault();
   canvas.focus({preventScroll:true});canvas.setPointerCapture(e.pointerId);
   const [u,v]=coords(e);
@@ -454,6 +566,8 @@ window.createRepairEditor=({root,file,src,thumb,options,local,notify,changed})=>
   pause,
   validate(){
    if(drag)throw Error('请先完成选区');
+   if(scan)throw Error('正在提取白字，请稍候');
+   validateInk();
    if(!items.length)throw Error('请先选择要修补的位置');
    if(video)YXRepair.videoGraph(items,W,H,duration,'null');
    for(const z of items)YXRepair.bounds(z,W,H);
@@ -461,7 +575,7 @@ window.createRepairEditor=({root,file,src,thumb,options,local,notify,changed})=>
   },
   destroy(){
    if(destroyed)return;
-   destroyed=true;clearTimeout(frameTimer);request++;observer.disconnect();
+   destroyed=true;stopScan();clearTimeout(frameTimer);request++;observer.disconnect();
    if(video){pause();m.onplaying=m.onended=m.onloadeddata=m.onseeked=m.onerror=null;m.removeAttribute('src');m.load()}
    else{m.onload=m.onerror=null}
    if(poster)poster.onload=null;

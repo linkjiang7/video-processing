@@ -29,6 +29,15 @@ def fixture(root):
     layer+=",drawbox=x=214:y=118:w=44:h=18:c=white:t=fill:enable='gte(t,1)'"
     ff('-f','lavfi','-i',layer,'-f','lavfi','-i','sine=frequency=440:sample_rate=48000:duration=2',
        '-pix_fmt','yuv420p','-c:v','libx264','-preset','ultrafast','-crf','12','-c:a','aac','-movflags','faststart',root/'corners.mp4')
+    # Two narrow, stable white strokes around a green detail. A full box would
+    # wipe the green stripe too. The second half is left outside the repair.
+    pattern='color=c=0x285482:s=320x180:r=30:d=2'
+    for x in [84,142]:
+        pattern+=f',drawbox=x={x}:y=64:w=8:h=28:c=white:t=fill'
+    pattern+=',drawbox=x=106:y=62:w=16:h=34:c=0x00ff00:t=fill'
+    ff('-f','lavfi','-i',pattern,'-i',root/'corners.mp4','-map','0:v','-map','1:a',
+       '-pix_fmt','yuv420p','-c:v','libx264','-preset','ultrafast','-crf','12','-c:a','copy',
+       '-movflags','faststart',root/'lettering.mp4')
     ff('-display_rotation','90','-i',root/'corners.mp4','-an','-c','copy',root/'portrait.mp4')
     # White square inside the bounding box of an L, but outside its selection.
     ff('-i',root/'corners.mp4','-vf','drawbox=x=92:y=82:w=10:h=10:c=white:t=fill',
@@ -133,6 +142,11 @@ def failures(root):
         try:convert(root,'stamp.png',dict(regions=invalid))
         except ValueError:pass
         else:raise AssertionError(invalid)
+    for ink in [None, {}, dict(w=70000,h=14,bits=''), dict(w=8,h=8,bits='!bad!bad!bad'),
+                dict(w=8,h=8,bits='AAAAAAAAAAA='), dict(w=8,h=8,bits='//////////8=')]:
+        try:convert(root,'corners.mp4',dict(regions=[rect(40,40,8,8,white=True,ink=ink)]))
+        except ValueError:pass
+        else:raise AssertionError(ink)
     for invalid in [[rect(0,0,320,180)],[rect(2,3,4,5,end=1,start=1.25)],[],[rect(0,0,10,10)]*13,
                     [dict(x=.5,y=.1,w=.3,h=.2,start='0.0')]]:
         try:convert(root,'corners.mp4',dict(regions=invalid))

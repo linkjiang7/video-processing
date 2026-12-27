@@ -409,3 +409,11 @@ dialog .sectionhead{z-index:2}
  .rx-tools button svg{width:15px}
  .rx-play button{min-width:28px;padding:0 5px}
 }
+.rx-white{margin-top:10px;background:#f2f6fc;border:1px solid #e0e9f6;border-radius:13px;padding:10px 12px}
+.rx-white.enabled{background:#eefaf7;border-color:#caece3}
+.rx-mode{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px;color:#344968}
+.rx-mode strong{margin-right:auto;font-weight:650;font-variant-numeric:tabular-nums}
+.rx-mode button{min-height:34px;padding:6px 11px;border-radius:9px;border:1px solid #d6e1ef;color:#425b7f;background:white;cursor:pointer;font:inherit}
+.rx-mode button[data-wm="white"]{background:#304bd4;color:white;border-color:#304bd4}
+.rx-note{margin-top:5px;line-height:1.65;font-size:12px;color:#4b6082}
+.rx-white.enabled .rx-note{color:#236657}

@@ -119,6 +119,35 @@ def run(pw,url,folder,offline,touch):
         assert media.inspect(out)['hasAudio']
         act('erase');zones(0)
         assert sel('[data-do=run]').is_disabled()
+        add('lettering.mp4');zones(0)
+        rect(55,42,172,110);zones(1)
+        edit('end',1)
+        act('white');p.wait_for_selector('[data-wm=solid]',timeout=45000)
+        assert '已选白字' in sel('.rx-mode strong').inner_text(),sel('.rx-note').text_content()
+        assert sel('[data-do=run]').is_enabled()
+        width();shot('white')
+        edit('end',1.3)
+        assert sel('[data-do=run]').is_disabled()
+        assert sel('[data-wm=compare]').is_disabled()
+        act('undo');assert sel('[data-do=run]').is_enabled()
+        act('redo');assert sel('[data-do=run]').is_disabled()
+        act('undo');act('compare')
+        out=download('lettering.mp4')
+        data=raw(out)
+        assert len(data)==60*320*180 and media.inspect(out)['hasAudio']
+        for i in range(60):
+            j=(i*180+78)*320
+            for x in [87,145]:
+                assert data[j+x]<124 if i<30 else data[j+x]>222,(i,x,data[j+x])
+            assert data[j+114]>135,(i,data[j+114])
+        print(label,'60 frames: fixed white strokes, green detail, audio and time boundary passed',flush=True)
+        act('edit');act('solid')
+        assert sel('[data-wm=white]').is_visible()
+        act('erase');rect(180,42,290,110)
+        act('white');p.wait_for_selector('[data-wm=stopScan]',state='detached',timeout=45000)
+        assert sel('[data-do=run]').is_disabled()
+        assert '没有找到稳定的白字' in sel('.rx-note').inner_text(),sel('.rx-note').inner_text()
+        act('solid');assert sel('[data-do=run]').is_enabled()
         click('[data-do=back]')
         assert not errs,errs
         if offline:assert not network,network

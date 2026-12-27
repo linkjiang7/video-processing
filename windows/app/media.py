@@ -429,10 +429,10 @@ def video_file(kind,path,info,out,o,run):
         # A dozen overlapping intervals can exceed the Windows command-line limit.
         # Store the generated numeric graph in the job's own temporary directory.
         graph=out.with_suffix('.filters')
-        graph.write_text(repair.video_graph(o,w,h,seconds,initial),encoding='ascii')
+        graph.write_text(repair.video_graph(o,w,h,seconds,initial,graph.parent),encoding='ascii')
         ao=[*A_MAP,*AAC] if audio else ['-an']
-        return run.ff([*source(path),*CLEAN,'-filter_complex_threads','3','-/filter_complex',graph,
-                       '-map','[cleaned]',*ao,*vcodec(18),*FAST,out],seconds,'按时间段修补视频')
+        return run.ff([*source(Path(path).resolve()),*CLEAN,'-filter_complex_threads','3','-/filter_complex',graph.resolve(),
+                       '-map','[cleaned]',*ao,*vcodec(18),*FAST,out.resolve()],seconds,'按时间段修补视频',cwd=out.parent)
     if kind=='rotate':
         rotation=option(o,'angle','90',['0','90','180','270'])
         mirror=option(o,'mirror','none',['none','h','v'])

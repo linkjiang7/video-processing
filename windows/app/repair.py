@@ -1,4 +1,5 @@
 """局部修补。所有坐标均以已应用方向的可见画面为准，时间区间左闭右开。"""
+import base64
 import math
 import re
 from PIL import Image, ImageDraw
@@ -134,11 +135,87 @@ def image(im, options, run):
     return im
 
 
+def white_pixels(item, w, h):
+    """Decode only bounded 1-bit masks. No file names or filter text come from the editor."""
+    ink = item.get('ink')
+    if not isinstance(ink, dict):
+        raise ValueError('当前选区需要重新提取白字或改用整框')
+    iw, ih, bits = (ink.get(k) for k in ('w', 'h', 'bits'))
+    if (any(type(v) is not int or not 8 <= v <= 4096 for v in (iw, ih))
+            or iw*ih > 262144 or not isinstance(bits, str)):
+        raise ValueError('白字选区无效，请重新提取')
+    size = ((iw+7)//8)*ih
+    if len(bits) != 4*((size+2)//3):
+        raise ValueError('白字选区不完整，请重新提取')
+    try:
+        buf = base64.b64decode(bits, validate=True)
+    except ValueError:
+        raise ValueError('白字选区无效，请重新提取') from None
+    if len(buf) != size:
+        raise ValueError('白字选区无效，请重新提取')
+    crop = Image.frombytes('1', (iw, ih), buf).resize((w,h), Image.Resampling.NEAREST).convert('L')
+    area = crop.histogram()[255]
+    if not area or area > w*h*.7:
+        raise ValueError('白字选区异常，请重新提取')
+    # Avoid very deep solid fills with removelogo. Measure the largest all-white
+    # square using one row of state, independently of client-side checks.
+    row = [0]*(w+1)
+    data = crop.tobytes()
+    for y in range(h):
+        prev = 0
+        for x in range(w):
+            old = row[x+1]
+            row[x+1] = 1+min(row[x], prev, old) if data[y*w+x] else 0
+            if row[x+1] > 40:
+                raise ValueError('白色块太厚，请改用整框修补')
+            prev = old
+    return crop
+
+
+def white_graph(items, w, h, duration, folder, graph):
+    """Work in a small, even crop per marker to keep the memory cost bounded.
+    The working directory is private to this export and removed by media.process.
+    """
+    zones = [(item, rectangle(item, w, h), finite(item.get('start',0),0,duration),
+              finite(item.get('end',duration),0,duration)) for item in items]
+    total = 0
+    last = 'base420'
+    for i, (item, (l,t,r,b), start, end) in enumerate(zones):
+        if not item.get('white'):
+            continue
+        if end-start < .000001:
+            raise ValueError('选区结束时间必须晚于开始时间')
+        for j, (_, (x,y,u,v), a, z) in enumerate(zones):
+            if i != j and z > start and a < end and l <= u and r >= x and t <= v and b >= y:
+                raise ValueError('白字选框不能和同一时间的其他选框相接，请分开一点')
+        dx,dy = r-l,b-t
+        total += dx*dy
+        if dx > 4096 or dy > 4096 or total > 1048576:
+            raise ValueError('白字选区过大，请缩小选框或分次处理')
+        mask = white_pixels(item, dx, dy)
+        left,top = max(0,l-32)&~1, max(0,t-32)&~1
+        tw,th = ((min(w,r+32)+1)&~1)-left, ((min(h,b+32)+1)&~1)-top
+        tile = Image.new('L',(tw,th))
+        tile.paste(mask,(l-left,t-top))
+        name = f'glyph{i}.pgm'
+        if folder is None:
+            raise ValueError('缺少修补临时目录')
+        tile.save(folder/name,format='PPM')
+        when = f"enable='gte(t+0.000001,{start:.7f})*lt(t+0.000001,{end:.7f})'"
+        graph.append(f'[{last}]split=2[ori{i}][tile{i}]')
+        graph.append(f'[tile{i}]crop={tw}:{th}:{left}:{top}:exact=1,removelogo=f={name}:{when}[ink{i}]')
+        last = f'ret{i}'
+        graph.append(f'[ori{i}][ink{i}]overlay=x={left}:y={top}:format=yuv420:{when}[{last}]')
+    graph.append(f'[{last}]null[cleaned]')
+
+
 def video_groups(options, w, h, duration):
     """Touching boxes must never sample one another. Partition by timing first,
     so each group uses just the boxes visible in that part of the video."""
     zones = []
     for item in regions(options, True):
+        if item.get('white'):
+            continue
         box = rectangle(item, w, h)
         start = finite(item.get('start', 0), 0, duration)
         stop = finite(item.get('end', duration), 0, duration)
@@ -184,7 +261,7 @@ def video_groups(options, w, h, duration):
     return plans
 
 
-def video_graph(options, w, h, duration, initial):
+def video_graph(options, w, h, duration, initial, folder=None):
     """Use only bounded numeric constants in FFmpeg. Rebuild an outermost
     reference strip for boxes touching a frame edge, without cropping the video."""
     if min(w, h) < 4:
@@ -229,5 +306,10 @@ def video_graph(options, w, h, duration, initial):
                 current += 1
                 graph.append(f'[{base}][part{g}_{i}]overlay=x={l}:y={t}:format=yuv444[v{current}]')
                 base = f'v{current}'
-    graph.append(f'[v{current}]format=yuv420p[cleaned]')
+    items = list(regions(options, True))
+    if any(item.get('white') for item in items):
+        graph.append(f'[v{current}]format=yuv420p[base420]')
+        white_graph(items, w, h, duration, folder, graph)
+    else:
+        graph.append(f'[v{current}]format=yuv420p[cleaned]')
     return ';'.join(graph)

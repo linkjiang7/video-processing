@@ -397,7 +397,7 @@ async function mediaJob(tool,item,o){
    const w=Math.max(2,Math.floor(info.width*scale/2)*2),h=Math.max(2,Math.floor(info.height*scale/2)*2);
    const filters=['scale='+w+':'+h];
    if(info.hdr)filters.push('zscale=t=linear:npl=100','format=gbrpf32le','zscale=p=bt709','tonemap=tonemap=hable:desat=0','zscale=t=bt709:m=bt709:r=tv');
-   const graph=YXRepair.videoGraph(o.regions,w,h,info.duration,filters.join(','));
+   const graph=YXRepair.videoGraph(o.regions,w,h,info.duration,filters.join(','),(name,bytes)=>core.FS.writeFile(name,bytes));
    ff([...inp(p),...clean,'-filter_complex_threads','1','-filter_complex',graph,'-map','[cleaned]',
        ...audio,...encodeVideo(18,'veryfast'),'-movflags','+faststart','out.mp4'],'按时间段修补视频',info.duration);
    return [result(read('out.mp4'),'mp4')]
