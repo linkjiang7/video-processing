@@ -618,7 +618,6 @@ private struct RepairCanvas: View {
         case .box:
             var mark = draft ?? RepairRegion(end: duration)
             mark.rect = rectangle(first, point)
-            if mark.rect != current.rect { mark.ink = nil }
             draft = mark
         case .brush:
             var stroke = draft ?? RepairRegion(points: [first], radius: radius)
@@ -666,6 +665,7 @@ private struct RepairCanvas: View {
                                                y: min(1 - r.height, max(0, r.minY + dy)))
                 }
             }
+            if mark.rect != current.rect { mark.ink = nil }
             draft = mark
         }
     }
