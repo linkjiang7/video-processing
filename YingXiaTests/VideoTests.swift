@@ -257,6 +257,14 @@ extension VideoTests {
         var (left, right) = try XCTUnwrap(first.split(at: 1))
         right.rect.origin.x = 0.8
         let files = try await encode(.repairVideo, input: input) { $0.repairs = [left, right] }
+        var options = Settings(tool: .repairVideo, duration: 2)
+        options.repairs = [right, left, left]
+        XCTAssertEqual(options.repairCheckpoints, [0.5, 1.5])
+        for t in options.repairCheckpoints {
+            let frame = try await RepairedFrame.read(url: files[0], time: t)
+            XCTAssertEqual(frame.time, t, accuracy: 1.0 / 30.0)
+            try checkColor(frame.image, channel: t < 1 ? 0 : 2, x: t < 1 ? 5 : 75)
+        }
         XCTAssertEqual(files.map(\.pathExtension), ["mp4"])
         let movie = AVURLAsset(url: files[0])
         let duration = try await movie.load(.duration)

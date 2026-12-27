@@ -40,7 +40,19 @@ final class NavigationTests: XCTestCase {
             capture("RepairFailure")
             return XCTFail("去水印没有到达结果页。\(app.debugDescription)")
         }
-        capture(name)
+        if name == "RepairStampExport" {
+            XCTAssertTrue(app.buttons["result.still"].waitForExistence(timeout: 30), app.debugDescription)
+            capture(name)
+        } else {
+            let output = app.descendants(matching: .any).matching(identifier: "repair.outputFrame").firstMatch
+            XCTAssertTrue(output.waitForExistence(timeout: 60), app.debugDescription)
+            capture(name)
+            app.buttons["repair.play"].tap()
+            let back = app.buttons["repair.return"]
+            XCTAssertTrue(back.waitForExistence(timeout: 30), app.debugDescription)
+            back.tap()
+            XCTAssertTrue(output.waitForExistence(timeout: 60), app.debugDescription)
+        }
     }
 
     @MainActor

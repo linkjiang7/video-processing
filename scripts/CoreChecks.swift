@@ -25,6 +25,14 @@ enum CoreChecks {
         precondition((try? WhiteStencil.detect(width: 20, height: 16, frames: [images[0]])) == nil)
         precondition((try? WhiteStencil.detectStill(width: 20, height: 16, rgba: [0])) == nil)
         let inkBox = RepairRegion(rect: CGRect(x: 0, y: 0, width: 0.5, height: 0.5), end: 1, white: true, ink: ink)
+        var review = Settings(tool: .repairVideo, duration: 3)
+        var later = inkBox
+        later.start = 2
+        later.end = 3
+        review.repairs = [later, inkBox, later]
+        precondition(review.repairCheckpoints == [0.5, 2.5])
+        review.start = 1.5
+        precondition(review.repairCheckpoints == [1])
         let inkMask = try RepairMask(width: 40, height: 32, regions: [inkBox])
         var plane = [UInt8](repeating: 32, count: 40 * 32)
         plane[7 * 40 + 5] = 245

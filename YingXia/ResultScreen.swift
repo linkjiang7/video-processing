@@ -65,6 +65,93 @@ struct MediaPlayerView: View {
     }
 }
 
+/// Read the real encoded frames so review still works after the input was discarded.
+struct RepairedFrame {
+    let image: CGImage
+    let time: Double
+
+    static func read(url: URL, time: Double) async throws -> Self {
+        try Task.checkCancellation()
+        let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
+        generator.appliesPreferredTrackTransform = true
+        generator.maximumSize = CGSize(width: 1920, height: 1920)
+        generator.requestedTimeToleranceBefore = .zero
+        generator.requestedTimeToleranceAfter = .zero
+        let target = CMTime(seconds: time, preferredTimescale: 60_000)
+        let frame = try await generator.image(at: target)
+        try Task.checkCancellation()
+        return Self(image: frame.image, time: frame.actualTime.seconds)
+    }
+}
+
+private struct RepairReview: View {
+    let url: URL
+    let times: [Double]
+    let player: AVPlayer
+    @State private var index = 0
+    @State private var frame: RepairedFrame?
+    @State private var failed = false
+    @State private var playback = false
+
+    var body: some View {
+        VStack(spacing: 10) {
+            if playback {
+                MediaPlayerView(player: player, audio: false)
+                    .onAppear { player.play() }
+                Button("返回修补帧") { player.pause(); playback = false }
+                    .accessibilityIdentifier("repair.return")
+            } else {
+                Group {
+                    if let frame {
+                        Image(frame.image, scale: 1, orientation: .up, label: Text("导出视频修补帧"))
+                            .resizable().scaledToFit()
+                            .accessibilityIdentifier("repair.outputFrame")
+                    } else if failed {
+                        Text("这一帧暂时无法预览，请播放导出视频检查。")
+                            .foregroundStyle(.secondary).font(.callout)
+                    } else {
+                        ProgressView("读取导出视频…")
+                    }
+                }
+                .frame(maxWidth: .infinity, minHeight: 120, maxHeight: 280)
+                .clipShape(RoundedRectangle(cornerRadius: 14))
+                .task(id: index) {
+                    let point = index
+                    failed = false
+                    frame = nil
+                    do {
+                        let sample = try await RepairedFrame.read(url: url, time: times[point])
+                        if !Task.isCancelled && index == point { frame = sample }
+                    } catch {
+                        if !Task.isCancelled && index == point { failed = true }
+                    }
+                }
+                HStack {
+                    if times.count > 1 {
+                        Button { index -= 1 } label: { Image(systemName: "chevron.left") }
+                            .accessibilityLabel("上一处修补").disabled(index == 0)
+                    }
+                    VStack(spacing: 3) {
+                        Text(times.count == 1 ? "导出视频修补帧" : "修补帧 \(index + 1) / \(times.count)")
+                        Text(clockString(frame?.time ?? times[index])).monospacedDigit().foregroundStyle(.secondary)
+                    }.font(.caption)
+                    if times.count > 1 {
+                        Button { index += 1 } label: { Image(systemName: "chevron.right") }
+                            .accessibilityLabel("下一处修补").disabled(index + 1 >= times.count)
+                    }
+                    Spacer()
+                    Button {
+                        player.seek(to: .zero)
+                        playback = true
+                    } label: {
+                        Label("播放视频", systemImage: "play.fill")
+                    }.accessibilityIdentifier("repair.play")
+                }.buttonStyle(.bordered).font(.subheadline)
+            }
+        }
+    }
+}
+
 private struct MotionView: UIViewRepresentable {
     let live: PHLivePhoto
     func makeUIView(context: Context) -> PHLivePhotoView {
@@ -182,7 +269,9 @@ struct ResultScreen: View {
                     Label(tool == .gif ? "播放 GIF" : "查看完整图片", systemImage: "arrow.up.left.and.arrow.down.right")
                         .font(.footnote)
                 }
-            }
+            }.accessibilityIdentifier("result.still")
+        } else if let player, tool == .repairVideo, !product.repairCheckpoints.isEmpty {
+            RepairReview(url: file, times: product.repairCheckpoints, player: player)
         } else if let player {
             MediaPlayerView(player: player, audio: tool.producesAudio)
         }

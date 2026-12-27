@@ -109,6 +109,17 @@ struct Settings: Sendable {
     var gifFPS = 10
     var gifEdge = 480
     var repairs: [RepairRegion] = []
+
+    /// Keep only relative times in the history. No source URL or pixel masks are needed
+    /// to review the exported file. Boxes over the same interval share one frame.
+    var repairCheckpoints: [Double] {
+        let samples = repairs.compactMap { area -> Double? in
+            let a = max(start, area.start), b = min(end, area.end)
+            guard a < b, a.isFinite, b.isFinite else { return nil }
+            return a - start + (b - a) / 2
+        }
+        return Set(samples).sorted()
+    }
     var horizontal = false
     var transparent = false
     var loop = true
@@ -185,6 +196,7 @@ struct Product: Identifiable, Hashable, Sendable {
     let bytes: Int64
     let sourceSize: Int64
     let date = Date()
+    var repairCheckpoints: [Double] = []
     var folder: URL { files[0].deletingLastPathComponent() }
     var savings: Int? {
         guard tool == .shrink || tool == .videozip, bytes < sourceSize else { return nil }

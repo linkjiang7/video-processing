@@ -224,7 +224,8 @@ enum Processor {
             }
             try Task.checkCancellation()
             return Product(tool: tool, files: files, bytes: files.reduce(0) { $0 + fileSize($1) },
-                           sourceSize: selection.bytes)
+                           sourceSize: selection.bytes,
+                           repairCheckpoints: tool == .repairVideo ? options.repairCheckpoints : [])
         } catch {
             Workspace.discard(folder)
             throw error
