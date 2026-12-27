@@ -65,12 +65,11 @@ struct Editor: View {
         }
         #if YINGXIA_CI_PHOTOS && targetEnvironment(simulator)
         .task {
-            let verifyWhite = ProcessInfo.processInfo.arguments.contains("-verifySyntheticWhite")
             guard tool == .repairVideo, selection == nil,
-                  verifyWhite || ProcessInfo.processInfo.arguments.contains("-verifySyntheticRepair") else { return }
+                  let sample = VideoFixture.requestedRepair else { return }
             do {
                 let scratch = try Workspace.makeFolder()
-                let movie = try await VideoFixture.make(in: scratch, moveStripe: true, whiteLetters: verifyWhite)
+                let movie = try await VideoFixture.make(in: scratch, moveStripe: true, whiteLetters: sample == .letters)
                 load(files: [movie])
             } catch { show(error) }
         }

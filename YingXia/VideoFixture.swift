@@ -4,6 +4,18 @@ import AVFoundation
 /// A two-second movie generated entirely on the test device. Red, then blue, with a green stripe
 /// on the left. The optional stereo tone changes from 440 Hz to 880 Hz at the one-second mark.
 enum VideoFixture {
+    #if YINGXIA_CI_PHOTOS && targetEnvironment(simulator)
+    // The app entry point and editor must agree on which simulated import to load.
+    enum RepairSample: String {
+        case stripe = "-verifySyntheticRepair"
+        case letters = "-verifySyntheticWhite"
+    }
+
+    static var requestedRepair: RepairSample? {
+        ProcessInfo.processInfo.arguments.compactMap { RepairSample(rawValue: $0) }.first
+    }
+    #endif
+
     private static func unwrap<T>(_ value: T?) throws -> T {
         guard let value else { throw MediaError("测试视频资源创建失败。") }
         return value

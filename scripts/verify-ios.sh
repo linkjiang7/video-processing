@@ -108,15 +108,17 @@ def attachments(node):
         if 'exportedFileName' in node: yield node
         for item in node.values(): yield from attachments(item)
 images = set()
+repair_images = ('RepairWhiteExport', 'RepairWhite', 'RepairBox', 'RepairPreview', 'RepairExport')
 for entry in attachments(manifest):
     name = entry.get('suggestedHumanReadableName', '')
-    for tag in ('YingXiaHome', 'YingXiaLivePhoto', 'PhotoFailure', 'NavigationFailure'):
+    for tag in (*repair_images, 'RepairFailure', 'YingXiaHome', 'YingXiaLivePhoto', 'PhotoFailure', 'NavigationFailure'):
         if tag not in name: continue
         path = source/entry['exportedFileName']
         assert path.parent == source and path.read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
         shutil.copyfile(path, dest/(tag.replace('YingXia','')+'.png'))
         print('Screenshot', name, path.stat().st_size)
         images.add(tag)
+        break
 log = (dest/'Tests.log').read_text()
 expected = {name for path in Path.cwd().glob('YingXia*Tests/*.swift')
             for name in re.findall(r'(?m)^    func (test\w+)\(', path.read_text())}
@@ -137,6 +139,8 @@ if os.getenv('YINGXIA_RUNTIME'):
     print("Verified simulator OS", actual)
 assert s['result'] == 'Passed' and s['failedTests'] == 0, s.get('testFailures')
 assert {'YingXiaHome','YingXiaLivePhoto'} <= images, str(manifest)[:2000]
+if os.getenv('GITHUB_ACTIONS') == 'true' and os.getenv('RUNNER_ENVIRONMENT') == 'github-hosted':
+    assert set(repair_images) <= images, ('Missing editor screenshots', set(repair_images) - images)
 PY
 test "$test_result" -eq 0
 echo "Unsigned device build and test reports are in $artifacts"

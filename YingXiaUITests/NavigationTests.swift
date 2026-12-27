@@ -30,6 +30,20 @@ final class NavigationTests: XCTestCase {
 
     #if YINGXIA_CI_PHOTOS && targetEnvironment(simulator)
     @MainActor
+    private func exportRepair(in app: XCUIApplication, captureAs name: String) {
+        let process = app.buttons["process"]
+        XCTAssertTrue(process.isEnabled, app.debugDescription)
+        process.tap()
+        // Hosted simulators can stall during codec startup. Keep the result assertion
+        // and capture the editor state on failure, including any progress or error.
+        guard app.navigationBars["处理完成"].waitForExistence(timeout: 180) else {
+            capture("RepairFailure")
+            return XCTFail("视频去水印没有到达结果页。\(app.debugDescription)")
+        }
+        capture(name)
+    }
+
+    @MainActor
     func testRepairExtractsFixedWhiteLettersInEditor() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -44,13 +58,10 @@ final class NavigationTests: XCTestCase {
         XCTAssertTrue(reveal(button, in: app), app.debugDescription)
         button.tap()
         let status = app.descendants(matching: .any).matching(identifier: "repair.coverage").firstMatch
-        XCTAssertTrue(status.waitForExistence(timeout: 30), app.debugDescription)
+        XCTAssertTrue(status.waitForExistence(timeout: 60), app.debugDescription)
+        XCTAssertTrue(status.label.contains("白字占框内"), status.label)
         capture("RepairWhite")
-        let process = app.buttons["process"]
-        XCTAssertTrue(process.isEnabled)
-        process.tap()
-        XCTAssertTrue(app.navigationBars["处理完成"].waitForExistence(timeout: 90), app.debugDescription)
-        capture("RepairWhiteExport")
+        exportRepair(in: app, captureAs: "RepairWhiteExport")
     }
 
     @MainActor
@@ -78,9 +89,7 @@ final class NavigationTests: XCTestCase {
         XCTAssertTrue(process.isEnabled)
         app.segmentedControls.buttons["修补预览"].tap()
         capture("RepairPreview")
-        process.tap()
-        XCTAssertTrue(app.navigationBars["处理完成"].waitForExistence(timeout: 90), app.debugDescription)
-        capture("RepairExport")
+        exportRepair(in: app, captureAs: "RepairExport")
     }
 
     @MainActor
@@ -182,10 +191,10 @@ final class NavigationTests: XCTestCase {
                 XCTAssertTrue(modes.waitForExistence(timeout: 5))
                 modes.buttons["导入已有配对"].tap()
                 let hidden = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == NO"), object: photos)
-                XCTAssertEqual(XCTWaiter.wait(for: [hidden], timeout: 5), .completed)
+                XCTAssertEqual(XCTWaiter.wait(for: [hidden], timeout: 25), .completed, app.debugDescription)
                 XCTAssertTrue(files.exists)
                 modes.buttons["从视频制作"].tap()
-                XCTAssertTrue(photos.waitForExistence(timeout: 5))
+                XCTAssertTrue(photos.waitForExistence(timeout: 25), app.debugDescription)
                 capture("YingXiaLivePhoto")
             }
             app.navigationBars[title].buttons.firstMatch.tap()
