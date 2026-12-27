@@ -1,5 +1,6 @@
 #if DEBUG || YINGXIA_CI_PHOTOS
 import AVFoundation
+import CoreGraphics
 
 /// A two-second movie generated entirely on the test device. Red, then blue, with a green stripe
 /// on the left. The optional stereo tone changes from 440 Hz to 880 Hz at the one-second mark.
@@ -9,12 +10,33 @@ enum VideoFixture {
     enum RepairSample: String {
         case stripe = "-verifySyntheticRepair"
         case letters = "-verifySyntheticWhite"
+        case photo = "-verifySyntheticStamp"
+
+        var tool: Tool { self == .photo ? .repairImage : .repairVideo }
     }
 
     static var requestedRepair: RepairSample? {
         ProcessInfo.processInfo.arguments.compactMap { RepairSample(rawValue: $0) }.first
     }
     #endif
+
+    /// Two white letters over translucent blue, with a green line between them.
+    static func makeStamp(in folder: URL) throws -> URL {
+        let canvas = try ImageEngine.canvas(width: 160, height: 96, alpha: true)
+        canvas.setFillColor(red: 0, green: 0, blue: 1, alpha: 0.5)
+        canvas.fill(CGRect(x: 0, y: 0, width: 160, height: 96))
+        canvas.clear(CGRect(x: 0, y: 0, width: 12, height: 96))
+        canvas.setFillColor(red: 0, green: 1, blue: 0, alpha: 1)
+        canvas.fill(CGRect(x: 78, y: 24, width: 4, height: 48))
+        canvas.setFillColor(red: 1, green: 1, blue: 1, alpha: 1)
+        for x in [46, 96] {
+            canvas.fill(CGRect(x: x + 6, y: 30, width: 6, height: 36))
+            for y in [30, 60] { canvas.fill(CGRect(x: x, y: y, width: 18, height: 6)) }
+        }
+        let url = folder.appendingPathComponent(UUID().uuidString + ".png")
+        try ImageEngine.write(unwrap(canvas.makeImage()), ext: "png", quality: 1, to: url)
+        return url
+    }
 
     private static func unwrap<T>(_ value: T?) throws -> T {
         guard let value else { throw MediaError("测试视频资源创建失败。") }

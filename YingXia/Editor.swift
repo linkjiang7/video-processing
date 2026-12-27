@@ -65,12 +65,15 @@ struct Editor: View {
         }
         #if YINGXIA_CI_PHOTOS && targetEnvironment(simulator)
         .task {
-            guard tool == .repairVideo, selection == nil,
-                  let sample = VideoFixture.requestedRepair else { return }
+            guard let sample = VideoFixture.requestedRepair, tool == sample.tool, selection == nil else { return }
             do {
                 let scratch = try Workspace.makeFolder()
-                let movie = try await VideoFixture.make(in: scratch, moveStripe: true, whiteLetters: sample == .letters)
-                load(files: [movie])
+                if sample == .photo {
+                    load(files: [try VideoFixture.makeStamp(in: scratch)])
+                } else {
+                    let movie = try await VideoFixture.make(in: scratch, moveStripe: true, whiteLetters: sample == .letters)
+                    load(files: [movie])
+                }
             } catch { show(error) }
         }
         #endif

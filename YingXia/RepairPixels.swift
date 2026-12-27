@@ -3,9 +3,45 @@ import CoreGraphics
 import CoreVideo
 import Foundation
 
-/// Read only five frames from the selected interval, in display orientation.
-/// The encoder reuses the resulting stencil instead of guessing per frame.
+/// Sample the upright original, never the editor overlay or the repaired preview.
 enum WhiteSampler {
+    private static func sample(_ frame: CGImage, rect: CGRect) throws -> (width: Int, height: Int, rgba: [UInt8]) {
+        try Task.checkCancellation()
+        let x0 = Int(floor(rect.minX * CGFloat(frame.width) + 0.000001))
+        let y0 = Int(floor(rect.minY * CGFloat(frame.height) + 0.000001))
+        let x1 = min(frame.width, Int(ceil(rect.maxX * CGFloat(frame.width) - 0.000001)))
+        let y1 = min(frame.height, Int(ceil(rect.maxY * CGFloat(frame.height) - 0.000001)))
+        let w = x1 - x0, h = y1 - y0
+        try WhiteStencil.check(w, h)
+        guard let crop = frame.cropping(to: CGRect(x: x0, y: y0, width: w, height: h)) else {
+            throw MediaError("无法读取白字选区，请重新框选。")
+        }
+        // Premultiplication excludes transparent white pixels from the mask.
+        let surface = try ImageEngine.canvas(width: w, height: h, alpha: true)
+        surface.draw(crop, in: CGRect(x: 0, y: 0, width: w, height: h))
+        guard let bytes = surface.data else { throw MediaError("无法读取白字选区。") }
+        var packed: [UInt8] = []
+        packed.reserveCapacity(w * h * 4)
+        for row in 0..<h {
+            let start = bytes.advanced(by: row * surface.bytesPerRow)
+            packed.append(contentsOf: UnsafeRawBufferPointer(start: start, count: w * 4))
+        }
+        return (w, h, packed)
+    }
+
+    static func extractStill(url: URL, region: RepairRegion) async throws -> WhiteStencil {
+        guard !region.isBrush else { throw MediaError("请用矩形框选白字。") }
+        try RepairRegion.validate([region], duration: nil, editing: true)
+        try Task.checkCancellation()
+        let input = try ImageEngine.Photo(url)
+        // For larger originals the editor supports a maximum resized output edge of 3840.
+        let edge = input.width * input.height > 25_000_000 || max(input.width, input.height) > 65_000 ? 3840 : 0
+        let crop = try autoreleasepool {
+            try sample(input.decode(edge: edge), rect: region.rect)
+        }
+        return try WhiteStencil.detectStill(width: crop.width, height: crop.height, rgba: crop.rgba)
+    }
+
     static func extract(url: URL, region: RepairRegion) async throws -> WhiteStencil {
         guard !region.isBrush, region.start >= 0, region.end > region.start,
               region.end.isFinite else { throw MediaError("请选择有效的时间段。") }
@@ -32,28 +68,12 @@ enum WhiteSampler {
             let seconds = region.start + (Double(index) + 0.5) * span / 5
             let target = CMTime(seconds: seconds, preferredTimescale: 60_000)
             let frame = try await reader.image(at: target).image
-            try Task.checkCancellation()
-            let rect = region.rect
-            let x0 = Int(floor(rect.minX * CGFloat(frame.width) + 0.000001))
-            let y0 = Int(floor(rect.minY * CGFloat(frame.height) + 0.000001))
-            let x1 = min(frame.width, Int(ceil(rect.maxX * CGFloat(frame.width) - 0.000001)))
-            let y1 = min(frame.height, Int(ceil(rect.maxY * CGFloat(frame.height) - 0.000001)))
-            if index == 0 { w = x1 - x0; h = y1 - y0 }
-            try WhiteStencil.check(w, h)
-            guard w == x1 - x0, h == y1 - y0,
-                  let crop = frame.cropping(to: CGRect(x: x0, y: y0, width: w, height: h)) else {
+            let crop = try sample(frame, rect: region.rect)
+            if index == 0 { w = crop.width; h = crop.height }
+            guard w == crop.width, h == crop.height else {
                 throw MediaError("取样画面尺寸不一致，请检查选框。")
             }
-            let surface = try ImageEngine.canvas(width: w, height: h, alpha: true)
-            surface.draw(crop, in: CGRect(x: 0, y: 0, width: w, height: h))
-            guard let bytes = surface.data else { throw MediaError("无法读取白字选区。") }
-            var packed: [UInt8] = []
-            packed.reserveCapacity(w * h * 4)
-            for row in 0..<h {
-                let start = bytes.advanced(by: row * surface.bytesPerRow)
-                packed.append(contentsOf: UnsafeRawBufferPointer(start: start, count: w * 4))
-            }
-            frames.append(packed)
+            frames.append(crop.rgba)
         }
         return try WhiteStencil.detect(width: w, height: h, frames: frames)
     }

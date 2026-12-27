@@ -38,17 +38,28 @@ final class NavigationTests: XCTestCase {
         // and capture the editor state on failure, including any progress or error.
         guard app.navigationBars["处理完成"].waitForExistence(timeout: 180) else {
             capture("RepairFailure")
-            return XCTFail("视频去水印没有到达结果页。\(app.debugDescription)")
+            return XCTFail("去水印没有到达结果页。\(app.debugDescription)")
         }
         capture(name)
     }
 
     @MainActor
     func testRepairExtractsFixedWhiteLettersInEditor() throws {
+        checkWhiteEditor(argument: "-verifySyntheticWhite", screen: "视频去水印", shot: "RepairWhite")
+    }
+
+    @MainActor
+    func testRepairExtractsPhotoWhiteLettersInEditor() throws {
+        checkWhiteEditor(argument: "-verifySyntheticStamp", screen: "图片去水印", shot: "RepairStamp")
+    }
+
+    @MainActor
+    private func checkWhiteEditor(argument: String, screen: String, shot: String) {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-verifySyntheticWhite", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        app.launchArguments = [argument, "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
         app.launch()
+        XCTAssertTrue(app.navigationBars[screen].waitForExistence(timeout: 60), app.debugDescription)
         let canvas = app.descendants(matching: .any).matching(identifier: "repair.canvas").firstMatch
         XCTAssertTrue(canvas.waitForExistence(timeout: 60), app.debugDescription)
         let start = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.21, dy: 0.16))
@@ -60,8 +71,8 @@ final class NavigationTests: XCTestCase {
         let status = app.descendants(matching: .any).matching(identifier: "repair.coverage").firstMatch
         XCTAssertTrue(status.waitForExistence(timeout: 60), app.debugDescription)
         XCTAssertTrue(status.label.contains("白字占框内"), status.label)
-        capture("RepairWhite")
-        exportRepair(in: app, captureAs: "RepairWhiteExport")
+        capture(shot)
+        exportRepair(in: app, captureAs: shot + "Export")
     }
 
     @MainActor

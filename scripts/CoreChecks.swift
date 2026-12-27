@@ -20,6 +20,10 @@ enum CoreChecks {
         }
         let ink = try WhiteStencil.detect(width: 20, height: 16, frames: images)
         precondition(ink.rows[7] == [3..<8] && ink.rows[1].isEmpty)
+        let single = try WhiteStencil.detectStill(width: 20, height: 16, rgba: images[0])
+        precondition(single.rows[7] == [3..<8, 11..<14] && single.rows[1].isEmpty)
+        precondition((try? WhiteStencil.detect(width: 20, height: 16, frames: [images[0]])) == nil)
+        precondition((try? WhiteStencil.detectStill(width: 20, height: 16, rgba: [0])) == nil)
         let inkBox = RepairRegion(rect: CGRect(x: 0, y: 0, width: 0.5, height: 0.5), end: 1, white: true, ink: ink)
         let inkMask = try RepairMask(width: 40, height: 32, regions: [inkBox])
         var plane = [UInt8](repeating: 32, count: 40 * 32)
@@ -30,6 +34,7 @@ enum CoreChecks {
         for level: UInt8 in [18, 240] {
             let uniform = [[UInt8]](repeating: [UInt8](repeating: level, count: 20 * 16 * 4), count: 5)
             precondition((try? WhiteStencil.detect(width: 20, height: 16, frames: uniform)) == nil)
+            precondition((try? WhiteStencil.detectStill(width: 20, height: 16, rgba: uniform[0])) == nil)
         }
         let box = RepairRegion(rect: CGRect(x: 0, y: 0, width: 0.4, height: 0.4), end: 2)
         let intersection = RepairRegion(rect: CGRect(x: 0.2, y: 0.1, width: 0.4, height: 0.3))

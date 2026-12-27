@@ -108,7 +108,8 @@ def attachments(node):
         if 'exportedFileName' in node: yield node
         for item in node.values(): yield from attachments(item)
 images = set()
-repair_images = ('RepairWhiteExport', 'RepairWhite', 'RepairBox', 'RepairPreview', 'RepairExport')
+repair_images = ('RepairWhiteExport', 'RepairWhite', 'RepairStampExport', 'RepairStamp',
+                 'RepairBox', 'RepairPreview', 'RepairExport')
 for entry in attachments(manifest):
     name = entry.get('suggestedHumanReadableName', '')
     for tag in (*repair_images, 'RepairFailure', 'YingXiaHome', 'YingXiaLivePhoto', 'PhotoFailure', 'NavigationFailure'):
@@ -126,6 +127,7 @@ if not (os.getenv('GITHUB_ACTIONS') == 'true' and os.getenv('RUNNER_ENVIRONMENT'
     expected.remove('testSavesEachPairAsOnePlayableLivePhotoInDisposableSimulator')
     expected.remove('testRepairEditorDrawUndoPreviewAndExport')
     expected.remove('testRepairExtractsFixedWhiteLettersInEditor')
+    expected.remove('testRepairExtractsPhotoWhiteLettersInEditor')
 missing = sorted(test for test in expected if test not in log)
 assert expected and not missing, ('Missing tests', missing)
 assert s['passedTests'] + s['skippedTests'] == len(expected), (s['passedTests'], s['skippedTests'], len(expected))

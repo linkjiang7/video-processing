@@ -130,7 +130,7 @@ struct RepairPanel: View {
         } footer: {
             Text(video
                  ? "导出整段视频。每个选框独立生效，水印换位置时可分段调整。不会自动跟踪。"
-                 : "框住或涂满水印，向外多留一点边缘。优先选择简单背景，复杂纹理可能留痕。动图只导出首帧。")
+                 : "小白字可先框选再点「提取白字」。其他形状可以用画笔涂抹。复杂纹理可能留痕，动图只导出首帧。")
         }
     }
 
@@ -240,8 +240,8 @@ struct RepairPanel: View {
                 Button("删除", role: .destructive) { deleteSelected() }.disabled(selected == nil)
                 Button("清空", role: .destructive) { commit([], focus: nil) }
             }
+            if let selected, !selected.isBrush { inkControl(selected) }
             if video, let selected {
-                inkControl(selected)
                 Text("\(clockString(selected.start))  –  \(clockString(selected.end))")
                     .monospacedDigit()
                 HStack {
@@ -268,7 +268,7 @@ struct RepairPanel: View {
             HStack {
                 if sampling != nil {
                     ProgressView().controlSize(.small)
-                    Text("正在取样 5 帧…")
+                    Text(video ? "正在取样 5 帧…" : "正在提取图片白字…")
                     Spacer()
                     Button("取消") { useBox(region) }
                 } else if let ink = region.ink {
@@ -286,11 +286,13 @@ struct RepairPanel: View {
             if let whiteWarning, region.needsInk {
                 Text(whiteWarning).foregroundStyle(.orange)
             } else if region.ink != nil {
-                Text("绿色覆盖选中的字迹。调整位置或时间后请重新提取。").foregroundStyle(.secondary)
+                Text(video ? "绿色覆盖选中的字迹。调整位置或时间后请重新提取。"
+                     : "绿色覆盖选中的字迹。请检查是否误选白色物体，调整选框后需重新提取。").foregroundStyle(.secondary)
             } else if region.needsInk && sampling == nil {
                 Text("请重新提取，或改用整框修补。").foregroundStyle(.secondary)
             } else {
-                Text("适合深色背景上的固定白字。角标换位时请先分段。").foregroundStyle(.secondary)
+                Text(video ? "适合深色背景上的固定白字。角标换位时请先分段。"
+                     : "深色背景上的白字可单独提取，保留字间细节。请在字迹周围留一点空隙。").foregroundStyle(.secondary)
             }
         }
         .padding(10)
@@ -305,12 +307,12 @@ struct RepairPanel: View {
     }
 
     private func startSampling(_ region: RepairRegion) {
-        guard sampling == nil else { return }
+        guard sampling == nil, !region.isBrush else { return }
         var current = region
         current.white = true
         current.ink = nil
         if current != region { finish(current) }
-        if !current.active(at: time) { seek((current.start * rate).rounded()) }
+        if video && !current.active(at: time) { seek((current.start * rate).rounded()) }
         display = .edit
         whiteWarning = nil
         sampling = current
@@ -319,7 +321,12 @@ struct RepairPanel: View {
     @MainActor private func analyze(_ region: RepairRegion) async {
         let source = url
         do {
-            let ink = try await WhiteSampler.extract(url: source, region: region)
+            let ink: WhiteStencil
+            if video {
+                ink = try await WhiteSampler.extract(url: source, region: region)
+            } else {
+                ink = try await WhiteSampler.extractStill(url: source, region: region)
+            }
             try Task.checkCancellation()
             guard sampling == region, source == url, selected == region,
                   let index = options.repairs.firstIndex(of: region) else { return }
@@ -329,7 +336,7 @@ struct RepairPanel: View {
         } catch {
             guard !Task.isCancelled, sampling == region else { return }
             sampling = nil
-            whiteWarning = (error as? MediaError)?.message ?? "视频取样失败，请重新提取或改用整框。"
+            whiteWarning = (error as? MediaError)?.message ?? "读取选区失败，请重新提取或改用整框。"
         }
     }
 

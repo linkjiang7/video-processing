@@ -4,7 +4,7 @@ import CoreGraphics
 #endif
 
 /// Immutable row runs shared by the editor, the preview and both NV12 planes.
-/// Detect fixed pale lettering in five crops. The clean image is never used.
+/// Videos vote across five crops. Photos use one oriented crop at source resolution.
 struct WhiteStencil: Equatable, Sendable {
     let width: Int
     let height: Int
@@ -19,9 +19,18 @@ struct WhiteStencil: Equatable, Sendable {
     }
 
     static func detect(width w: Int, height h: Int, frames: [[UInt8]]) throws -> Self {
+        guard frames.count == 5 else { throw MediaError("视频取样不完整，请重新提取白字。") }
+        return try analyze(width: w, height: h, frames: frames)
+    }
+
+    static func detectStill(width w: Int, height h: Int, rgba: [UInt8]) throws -> Self {
+        try analyze(width: w, height: h, frames: [rgba])
+    }
+
+    private static func analyze(width w: Int, height h: Int, frames: [[UInt8]]) throws -> Self {
         try check(w, h)
-        let count = w * h
-        guard frames.count == 5, frames.allSatisfy({ $0.count == count * 4 }) else {
+        let count = w * h, photo = frames.count == 1
+        guard frames.allSatisfy({ $0.count == count * 4 }) else {
             throw MediaError("取样不完整，请重新提取白字。")
         }
         var histogram = [Int](repeating: 0, count: 256)
@@ -33,7 +42,7 @@ struct WhiteStencil: Equatable, Sendable {
                 let v = Int(min(f[i], f[i + 1], f[i + 2]))
                 if v < a { b = a; a = v } else if v < b { b = v }
             }
-            histogram[b] += 1
+            histogram[photo ? a : b] += 1
         }
         var sum = 0, mid = 0
         for i in 0..<256 {
@@ -43,7 +52,7 @@ struct WhiteStencil: Equatable, Sendable {
         let level = max(175, mid + 42)
         guard level <= 245 else { throw MediaError("背景太亮，无法分清白字和背景。请改用整框修补。") }
         var votes = [UInt8](repeating: 0, count: count)
-        var lights = [Int](repeating: 0, count: 5), hits = lights
+        var lights = [Int](repeating: 0, count: frames.count), hits = lights
         var edge = 0, selected = 0
         for (j, frame) in frames.enumerated() {
             try Task.checkCancellation()
@@ -57,17 +66,20 @@ struct WhiteStencil: Equatable, Sendable {
             }
         }
         var expanded = [Bool](repeating: false, count: count)
-        for p in 0..<count where votes[p].nonzeroBitCount >= 4 {
+        let required = photo ? 1 : 4
+        for p in 0..<count where votes[p].nonzeroBitCount >= required {
+            if p % 4096 == 0 { try Task.checkCancellation() }
             let x = p % w, y = p / w
             selected += 1
             if x == 0 || y == 0 || x == w - 1 || y == h - 1 { edge += 1 }
-            for j in 0..<5 where votes[p] & UInt8(1 << j) != 0 { hits[j] += 1 }
+            for j in frames.indices where votes[p] & UInt8(1 << j) != 0 { hits[j] += 1 }
             for row in max(0, y - 1)...min(y + 1, h - 1) {
                 for col in max(0, x - 1)...min(x + 1, w - 1) { expanded[row * w + col] = true }
             }
         }
         guard selected >= 10, selected * 500 >= count,
-              selected * 100 >= lights.sorted()[2] * 34, (hits.min() ?? 0) * 10 >= selected * 7 else {
+              selected * 100 >= lights.sorted()[frames.count / 2] * 34, (hits.min() ?? 0) * 10 >= selected * 7 else {
+            if photo { throw MediaError("未找到清晰的白字。请框紧字迹，或用画笔涂抹。") }
             throw MediaError("没有找到稳定的白字。请框紧角标，换位或淡入淡出时先分段。")
         }
         guard selected * 100 <= count * 38, edge * 100 <= (w + h - 2) * 24 else {

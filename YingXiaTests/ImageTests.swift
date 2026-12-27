@@ -251,6 +251,50 @@ final class ImageTests: XCTestCase {
 }
 
 extension ImageTests {
+    func testRepairPhotoWhitePreservesGreenAndAlpha() async throws {
+        let input = try VideoFixture.makeStamp(in: folder)
+        let original = try Data(contentsOf: input)
+        var region = RepairRegion(rect: CGRect(x: 0.20, y: 0.125, width: 0.60, height: 0.75), white: true)
+        let ink = try await WhiteSampler.extractStill(url: input, region: region)
+        XCTAssertEqual([ink.width, ink.height], [96, 72])
+        XCTAssertTrue(ink.rows[36].contains { $0.contains(23) })
+        XCTAssertFalse(ink.rows[36].contains { $0.contains(48) })
+        region.ink = ink
+        var options = Settings(tool: .repairImage, duration: 0)
+        options.repairs = [region]
+        let file = try await render(.repairImage, [input], options)
+        let decoded = try ImageEngine.Photo(file).decode(edge: 0)
+        let output = try ImageEngine.canvas(width: 160, height: 96, alpha: true)
+        output.draw(decoded, in: CGRect(x: 0, y: 0, width: 160, height: 96))
+        let pixels = try XCTUnwrap(output.data).assumingMemoryBound(to: UInt8.self)
+        func at(_ x: Int, _ y: Int, _ c: Int) -> Int { Int(pixels[y * output.bytesPerRow + 4 * x + c]) }
+        for (x, y) in [(55, 48), (105, 48), (47, 31), (113, 65), (140, 30)] {
+            XCTAssertLessThanOrEqual(at(x, y, 0), 1)
+            XCTAssertLessThanOrEqual(at(x, y, 1), 1)
+            XCTAssertEqual(at(x, y, 2), 128, accuracy: 1)
+            XCTAssertEqual(at(x, y, 3), 128, accuracy: 1)
+        }
+        XCTAssertGreaterThanOrEqual(at(80, 48, 1), 254)
+        XCTAssertEqual(at(80, 48, 3), 255)
+        XCTAssertEqual(at(4, 48, 3), 0)
+        XCTAssertEqual(try Data(contentsOf: input), original)
+    }
+
+    func testRepairPhotoWhiteRejectsMissingInkAndInvalidCrops() async throws {
+        let input = try still(blue: true, orientation: 6)
+        let box = RepairRegion(rect: CGRect(x: 0.1, y: 0.1, width: 0.8, height: 0.8), white: true)
+        let tiny = RepairRegion(rect: CGRect(x: 0.1, y: 0.1, width: 0.02, height: 0.02), white: true)
+        let brush = RepairRegion(points: [CGPoint(x: 0.5, y: 0.5)], radius: 0.05)
+        for region in [box, tiny, brush] {
+            do {
+                _ = try await WhiteSampler.extractStill(url: input, region: region)
+                XCTFail("A blue background, a tiny crop or a brush cannot be a white stamp.")
+            } catch is MediaError {}
+        }
+        XCTAssertThrowsError(try RepairRegion.validate([box], duration: nil))
+        try RepairRegion.validate([box], duration: nil, editing: true)
+    }
+
     func testRepairRemovesCornerAndBrushPreservingTransparencyAndOriginal() async throws {
         let canvas = try ImageEngine.canvas(width: 100, height: 100, alpha: true)
         let bytes = try XCTUnwrap(canvas.data).assumingMemoryBound(to: UInt8.self)
