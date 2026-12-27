@@ -1,6 +1,6 @@
 # 映匣 · Windows 便携版
 
-[下载 1.2.0 去水印试用版 ZIP](https://github.com/linkjiang7/video-processing/releases/download/all-v1.2.0-rc.1/YingXia-Windows-x64.zip) · [新版说明与校验](https://github.com/linkjiang7/video-processing/releases/tag/all-v1.2.0-rc.1)
+[下载 1.2.0 去水印试用版 ZIP](https://github.com/linkjiang7/video-processing/releases/download/all-v1.2.0-rc.2/YingXia-Windows-x64.zip) · [新版说明与校验](https://github.com/linkjiang7/video-processing/releases/tag/all-v1.2.0-rc.2)
 
 1.2.0 试用版增加[图片与视频去水印](../docs/repair.md)。以下为原版下载，保留原有 13 项工具。
 
@@ -21,7 +21,7 @@ Windows 10 / 11 x64，在本机处理视频、图片和音频。便携包包含 
 | 类别 | 支持内容 |
 | --- | --- |
 | 实况照片 | 视频截取最长 3 秒，选封面，可保留原声。生成配对的 JPG 和 MOV |
-| 修补 | 图片去水印支持画笔和矩形，视频去水印支持框选、手动分段换位、保留原声和静音。预览可以拖动分隔线比较 |
+| 修补 | 图片去水印支持画笔和矩形，视频去水印支持框选、提取白字、手动分段换位、保留原声和静音。预览可以拖动分隔线比较 |
 | 图片 | 格式转换、按画质或 KB 压缩、清除 EXIF、横向或纵向拼接。可输出 JPG、PNG、WebP、HEIC、AVIF、BMP、TIFF、GIF |
 | 视频 | 倒放、转 GIF、提取音频、镜像与旋转、0.25 至 4 倍变速、按画质或目标大小压缩 |
 | 音频 | 格式转换、裁剪和淡入淡出。可输出 MP3、M4A、WAV、FLAC、AAC、OGG、Opus |

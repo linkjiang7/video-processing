@@ -1,6 +1,6 @@
 # 映匣 · 单文件离线版
 
-[下载 1.2.0 去水印试用版 HTML](https://github.com/linkjiang7/video-processing/releases/download/all-v1.2.0-rc.1/YingXia-Offline.html) · [新版说明与校验](https://github.com/linkjiang7/video-processing/releases/tag/all-v1.2.0-rc.1)
+[下载 1.2.0 去水印试用版 HTML](https://github.com/linkjiang7/video-processing/releases/download/all-v1.2.0-rc.2/YingXia-Offline.html) · [新版说明与校验](https://github.com/linkjiang7/video-processing/releases/tag/all-v1.2.0-rc.2)
 
 本分支的 1.2.0 试用版增加[图片与视频去水印](../docs/repair.md)，与安卓共用界面和处理代码。下方 1.1.3 下载链接保留原版。
 
@@ -15,7 +15,7 @@
 | 类别 | 工具 | 使用提示 |
 | --- | --- | --- |
 | 实况 | 视频转实况 | 选取最长 3 秒，下载 ZIP。解压后保留同名 JPG 和 MOV，按 [iPhone 实况指南](../docs/live-transfer.md) 一起导入 |
-| 修补 | 图片去水印、视频去水印 | 图片可用画笔或选框，视频可设定时间并手动换位。导出副本后请及时下载 |
+| 修补 | 图片去水印、视频去水印 | 图片可用画笔或选框，视频可设定时间、手动换位并提取固定白字。导出副本后请及时下载 |
 | 图片 | 格式转换、图片压缩、清除 EXIF、长图拼接 | 支持读取 HEIC，可输出 JPG、PNG、WebP、BMP、TIFF、GIF。清除标签不会遮盖画面中的私人信息 |
 | 视频 | 倒放、转 GIF、提取音频、镜像旋转、变速、压缩 | 视频输出最长边不超过 1920 像素。部分源文件可能无法在浏览器直接预览 |
 | 音频 | 格式转换、裁剪 | 可导出 MP3、M4A、AAC、OGG、Opus、FLAC、WAV，支持片段试听和淡入淡出 |

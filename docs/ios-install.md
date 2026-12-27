@@ -1,6 +1,6 @@
 # 在 iPhone 上试用映匣
 
-**[1.2.0 去水印试装包](https://github.com/linkjiang7/video-processing/releases/download/all-v1.2.0-rc.1/YingXia-iOS-unsigned.ipa)** 可在 Windows 上使用和旧版相同的签名流程。安装时选择下载的新版 IPA。沿用试装标识 com.linkjiang7.yingxia.trial，更新前请先保存需要的导出结果。[查看新版本校验文件](https://github.com/linkjiang7/video-processing/releases/tag/all-v1.2.0-rc.1)。
+**[1.2.0 去水印试装包](https://github.com/linkjiang7/video-processing/releases/download/all-v1.2.0-rc.2/YingXia-iOS-unsigned.ipa)** 可在 Windows 上使用和旧版相同的签名流程。安装时选择下载的新版 IPA。沿用试装标识 com.linkjiang7.yingxia.trial，更新前请先保存需要的导出结果。[查看新版本校验文件](https://github.com/linkjiang7/video-processing/releases/tag/all-v1.2.0-rc.2)。
 
 如果要从源码复现，使用已通过验收的构建原件运行以下命令。脚本核对标识、资源和权限声明，只更改试装标识，不会签名，不会覆盖原文件。
 

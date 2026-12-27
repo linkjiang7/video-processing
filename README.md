@@ -2,13 +2,13 @@
 
 **映匣** 是一款中文媒体工具箱，提供安卓、Windows、iPhone / iPad 和单文件网页四种版本。1.2.0 试用版共 15 项工具，包含图片和视频去水印。素材在本机处理。Windows 版还可以手动开启手机局域网连接。
 
-## 去水印试用版 1.2.0
+## 去水印试用版 1.2.0 RC2
 
-**[Windows 便携版](https://github.com/linkjiang7/video-processing/releases/download/all-v1.2.0-rc.1/YingXia-Windows-x64.zip) · [安卓 APK](https://github.com/linkjiang7/video-processing/releases/download/all-v1.2.0-rc.1/YingXia-Android.apk) · [iPhone 未签名 IPA](https://github.com/linkjiang7/video-processing/releases/download/all-v1.2.0-rc.1/YingXia-iOS-unsigned.ipa) · [单文件网页](https://github.com/linkjiang7/video-processing/releases/download/all-v1.2.0-rc.1/YingXia-Offline.html)**
+**[Windows 便携版](https://github.com/linkjiang7/video-processing/releases/download/all-v1.2.0-rc.2/YingXia-Windows-x64.zip) · [安卓 APK](https://github.com/linkjiang7/video-processing/releases/download/all-v1.2.0-rc.2/YingXia-Android.apk) · [iPhone 未签名 IPA](https://github.com/linkjiang7/video-processing/releases/download/all-v1.2.0-rc.2/YingXia-iOS-unsigned.ipa) · [单文件网页](https://github.com/linkjiang7/video-processing/releases/download/all-v1.2.0-rc.2/YingXia-Offline.html)**
 
-[下载试用样片和成品](https://github.com/linkjiang7/video-processing/releases/download/all-v1.2.0-rc.1/YingXia-Repair-Samples.zip) · [版本说明与校验文件](https://github.com/linkjiang7/video-processing/releases/tag/all-v1.2.0-rc.1) · [试用版验收记录](https://github.com/linkjiang7/video-processing/releases/download/all-v1.2.0-rc.1/YingXia-Checks.md)
+[下载试用样片和成品](https://github.com/linkjiang7/video-processing/releases/download/all-v1.2.0-rc.2/YingXia-Repair-Samples.zip) · [版本说明与校验文件](https://github.com/linkjiang7/video-processing/releases/tag/all-v1.2.0-rc.2) · [试用版验收记录](https://github.com/linkjiang7/video-processing/releases/download/all-v1.2.0-rc.2/YingXia-Checks.md)
 
-打开「图片去水印」，框住小字或用画笔涂满角标。视频可设定生效时间，并在角标改变位置的第一帧点「从当前帧换位置」。支持手动分段、撤销与修补预览。适合简单背景上的小水印，复杂纹理可能留痕。请仅处理自有或获授权的素材。
+打开「图片去水印」，框住小字或用画笔涂满角标。视频可设定生效时间，并在角标改变位置的第一帧点「从当前帧换位置」。深色背景的固定白字可以在分段后逐框点「提取白字」，检查绿色范围，再预览并导出。支持撤销和重做。适合简单背景上的小水印，复杂纹理可能留痕。请仅处理自有或获授权的素材。
 
 [查看去水印步骤、样片位置与复测方法](docs/repair.md)
 
