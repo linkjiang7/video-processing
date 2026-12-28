@@ -88,7 +88,7 @@ final class NaturalRepair {
             let upper = SIMD4<Float>(frame[b * side + a]) * (1 - dx) + SIMD4<Float>(frame[b * side + c]) * dx
             let lower = SIMD4<Float>(frame[d * side + a]) * (1 - dx) + SIMD4<Float>(frame[d * side + c]) * dx
             let result = upper * (1 - dy) + lower * dy
-            return Pixel(clamping: SIMD4<Int>(result.rounded()))
+            return Pixel(clamping: SIMD4<Int>(result.rounded(.toNearestOrAwayFromZero)))
         }
     }
 
