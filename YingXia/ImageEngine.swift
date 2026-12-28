@@ -63,7 +63,8 @@ enum ImageEngine {
                     let pixels = try autoreleasepool {
                         let source = try input.decode(edge: options.imageEdge)
                         progress(0.15)
-                        return try RepairPixels.render(source, regions: options.repairs, alpha: ext == "png")
+                        return try RepairPixels.render(source, regions: options.repairs, alpha: ext == "png",
+                                                       ai: options.aiRepair)
                     }
                     progress(0.88)
                     try write(pixels, ext: ext, quality: options.quality, to: scratch)

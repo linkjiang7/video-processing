@@ -36,7 +36,7 @@ enum VideoTranscoder {
         let audio = try plan.audioTrack.map { try AudioStream(plan, track: $0, writer: writer) }
         let metadata = try livePhoto?.configure(writer: writer, video: video)
         let frames = try FrameStream(plan)
-        let repair = plan.repairs.isEmpty ? nil : VideoRepair(regions: plan.repairs)
+        let repair = plan.repairs.isEmpty ? nil : VideoRepair(regions: plan.repairs, ai: plan.aiRepair)
         defer {
             if writer.status == .writing { writer.cancelWriting() }
             if frames.reader.status == .reading { frames.reader.cancelReading() }

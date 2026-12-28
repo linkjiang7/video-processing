@@ -40,7 +40,7 @@ final class NavigationTests: XCTestCase {
             capture("RepairFailure")
             return XCTFail("去水印没有到达结果页。\(app.debugDescription)")
         }
-        if name == "RepairStampExport" {
+        if name == "RepairStampExport" || name == "RepairAIExport" {
             XCTAssertTrue(app.buttons["result.still"].waitForExistence(timeout: 30), app.debugDescription)
             capture(name)
         } else {
@@ -53,6 +53,34 @@ final class NavigationTests: XCTestCase {
             back.tap()
             XCTAssertTrue(output.waitForExistence(timeout: 60), app.debugDescription)
         }
+    }
+
+    @MainActor
+    func testAIPreviewAndExportPhoto() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-verifySyntheticStamp", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        app.launch()
+        let canvas = app.descendants(matching: .any).matching(identifier: "repair.canvas").firstMatch
+        XCTAssertTrue(canvas.waitForExistence(timeout: 60), app.debugDescription)
+        let start = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.21, dy: 0.16))
+        let end = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.79, dy: 0.84))
+        start.press(forDuration: 0.12, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.15)
+        let ai = app.switches["repair.ai"].firstMatch
+        XCTAssertTrue(reveal(ai, in: app), app.debugDescription)
+        ai.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        let ink = app.buttons["repair.white"]
+        XCTAssertTrue(reveal(ink, in: app), app.debugDescription)
+        ink.tap()
+        XCTAssertTrue(app.staticTexts["repair.coverage"].waitForExistence(timeout: 60), app.debugDescription)
+        let preview = app.segmentedControls.buttons["修补预览"]
+        XCTAssertTrue(reveal(preview, in: app), app.debugDescription)
+        preview.tap()
+        let status = app.staticTexts["repair.previewStatus"].firstMatch
+        let shown = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", "AI 修补预览"), object: status)
+        XCTAssertEqual(XCTWaiter.wait(for: [shown], timeout: 150), .completed, app.debugDescription)
+        capture("RepairAIPreview")
+        exportRepair(in: app, captureAs: "RepairAIExport")
     }
 
     @MainActor

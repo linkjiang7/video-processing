@@ -64,8 +64,8 @@ enum Tool: String, CaseIterable, Identifiable, Sendable {
         case .convert: return "JPG、PNG、HEIC、TIFF"
         case .shrink: return "按 KB 或画质导出"
         case .privacy: return "移除定位与拍摄信息"
-        case .repairImage: return "框选、提取白字或画笔修补"
-        case .repairVideo: return "框选、提取白字或分段换位"
+        case .repairImage: return "AI 自然修补、画笔与白字提取"
+        case .repairVideo: return "AI 自然修补、白字与分段换位"
         case .stitch: return "横向或竖向排列"
         case .reverse: return "倒序播放画面和声音"
         case .gif: return "截取片段，生成动图"
@@ -109,6 +109,7 @@ struct Settings: Sendable {
     var gifFPS = 10
     var gifEdge = 480
     var repairs: [RepairRegion] = []
+    var aiRepair = false
 
     /// Keep only relative times in the history. No source URL or pixel masks are needed
     /// to review the exported file. Boxes over the same interval share one frame.

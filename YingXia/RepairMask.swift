@@ -178,15 +178,15 @@ struct RepairRegion: Identifiable, Equatable, Sendable {
 /// Rasterize the union before sampling. Overlapping marks can never pull color
 /// from another selected pixel. The same plan is reusable across video frames.
 struct RepairMask {
-    private struct Span {
+    struct Span {
         let y: Int
         let x: Range<Int>
     }
 
     let width: Int
     let height: Int
-    private let selected: [UInt8]
-    private let spans: [Span]
+    let selected: [UInt8]
+    let spans: [Span]
 
     init(width: Int, height: Int, regions: [RepairRegion]) throws {
         try Task.checkCancellation()

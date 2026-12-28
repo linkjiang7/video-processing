@@ -341,3 +341,27 @@ extension VideoTests {
         }
     }
 }
+
+extension VideoTests {
+    func testAIVideoPreservesAudioAndResetsOnSceneCut() async throws {
+        let input = try await VideoFixture.make(in: makeFolder(), sound: true, whiteLetters: true)
+        let original = try Data(contentsOf: input)
+        var region = RepairRegion(rect: CGRect(x: 38.0 / 160, y: 20.0 / 96,
+                                                width: 84.0 / 160, height: 56.0 / 96),
+                                  end: 2, white: true)
+        region.ink = try await WhiteSampler.extract(url: input, region: region)
+        let files = try await encode(.repairVideo, input: input) {
+            $0.repairs = [region]
+            $0.aiRepair = true
+        }
+        for t in [0, 29, 30, 31, 59] {
+            let result = try await image(files[0], at: Double(t) / 30)
+            try checkColor(result, channel: 1, x: 40)
+            for x in [27, 52] { try checkColor(result, channel: t < 30 ? 0 : 2, x: x) }
+        }
+        let duration = try await AVURLAsset(url: files[0]).load(.duration)
+        XCTAssertEqual(duration.seconds, 2, accuracy: 0.035)
+        try await checkTone(files[0], duration: 2, rate: 1, keepPitch: true)
+        XCTAssertEqual(try Data(contentsOf: input), original)
+    }
+}

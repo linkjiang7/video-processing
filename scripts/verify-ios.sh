@@ -5,6 +5,7 @@ work="$(mktemp -d "$PWD/build-ios.XXXXXX")"
 artifacts="$PWD/build"
 mkdir -p "$artifacts"
 project=(-project YingXia.xcodeproj -scheme YingXia -derivedDataPath "$work/DerivedData")
+python3 scripts/prepare-repair.py ios
 xcodebuild -version
 xcodebuild -list -project YingXia.xcodeproj
 xcrun simctl list --json > "$work/devices.json"
@@ -53,6 +54,8 @@ app="$work/DerivedData/Build/Products/Release-iphoneos/YingXia.app"
 test -s "$app/YingXia"
 test -s "$app/Assets.car"
 test -s "$app/PrivacyInfo.xcprivacy"
+test -d "$app/RepairNet.mlmodelc"
+test -s "$app/LaMa-LICENSE.txt"
 for fixture in YingXiaTests/{android,desktop}-{landscape,portrait}.{jpg,mov}; do
   if [[ -e "$app/$(basename "$fixture")" ]]; then
     echo "Test fixture found in Release: $fixture" >&2
@@ -108,7 +111,7 @@ def attachments(node):
         if 'exportedFileName' in node: yield node
         for item in node.values(): yield from attachments(item)
 images = set()
-repair_images = ('RepairWhiteExport', 'RepairWhite', 'RepairStampExport', 'RepairStamp',
+repair_images = ('RepairAIPreview', 'RepairAIExport', 'RepairWhiteExport', 'RepairWhite', 'RepairStampExport', 'RepairStamp',
                  'RepairBox', 'RepairPreview', 'RepairExport')
 for entry in attachments(manifest):
     name = entry.get('suggestedHumanReadableName', '')
@@ -125,6 +128,7 @@ expected = {name for path in Path.cwd().glob('YingXia*Tests/*.swift')
             for name in re.findall(r'(?m)^    func (test\w+)\(', path.read_text())}
 if not (os.getenv('GITHUB_ACTIONS') == 'true' and os.getenv('RUNNER_ENVIRONMENT') == 'github-hosted'):
     expected.remove('testSavesEachPairAsOnePlayableLivePhotoInDisposableSimulator')
+    expected.remove('testAIPreviewAndExportPhoto')
     expected.remove('testRepairEditorDrawUndoPreviewAndExport')
     expected.remove('testRepairExtractsFixedWhiteLettersInEditor')
     expected.remove('testRepairExtractsPhotoWhiteLettersInEditor')

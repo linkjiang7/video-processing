@@ -43,3 +43,7 @@ node_modules/
 /portable/scan.html
 /portable/exports/
 /portable/results/
+
+# Verified, reproducible model files for offline inference
+/YingXia/RepairNet.mlpackage/
+/windows/models/

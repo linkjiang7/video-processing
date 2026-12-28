@@ -348,3 +348,53 @@ extension ImageTests {
         XCTAssertNil(output.info[kCGImagePropertyGPSDictionary])
     }
 }
+
+extension ImageTests {
+    func testAINaturalRepairUsesModelAndOnlyWritesInk() async throws {
+        let input = try VideoFixture.makeStamp(in: folder)
+        let original = try Data(contentsOf: input)
+        var region = RepairRegion(rect: CGRect(x: 0.2, y: 0.125, width: 0.6, height: 0.75), white: true)
+        region.ink = try await WhiteSampler.extractStill(url: input, region: region)
+        let mask = try RepairMask(width: 160, height: 96, regions: [region])
+        var options = Settings(tool: .repairImage, duration: 0)
+        options.aiRepair = true
+        options.repairs = [region]
+        let file = try await render(.repairImage, [input], options)
+        func colors(_ url: URL) throws -> [UInt8] {
+            let output = try ImageEngine.canvas(width: 160, height: 96, alpha: true)
+            let image = try ImageEngine.Photo(url).decode(edge: 0)
+            output.draw(image, in: CGRect(x: 0, y: 0, width: 160, height: 96))
+            let bytes = try XCTUnwrap(output.data).assumingMemoryBound(to: UInt8.self)
+            return (0..<96).flatMap { y in
+                Array(UnsafeBufferPointer(start: bytes.advanced(by: y * output.bytesPerRow), count: 160 * 4))
+            }
+        }
+        let before = try colors(input), after = try colors(file)
+        for i in 0..<(160 * 96) where mask.selected[i] == 0 {
+            if before[(4 * i)..<(4 * i + 4)] != after[(4 * i)..<(4 * i + 4)] {
+                return XCTFail("AI 改变了选区以外的像素 \(i)")
+            }
+        }
+        for x in [55, 105] {
+            let p = 4 * (48 * 160 + x)
+            XCTAssertEqual(after[p + 3], 128, accuracy: 1)
+            XCTAssertGreaterThan(after[p + 2], 80)
+            XCTAssertLessThan(after[p], 55)
+            XCTAssertLessThan(after[p + 1], 55)
+        }
+        XCTAssertEqual(try Data(contentsOf: input), original)
+    }
+
+    func testAIRejectsFullMaskAndHonorsCancellation() async throws {
+        let image = try ImageEngine.Photo(still()).decode(edge: 0)
+        let h = RepairRegion(rect: CGRect(x: 0, y: 0, width: 0.5, height: 1))
+        var other = h
+        other.rect.origin.x = 0.5
+        XCTAssertThrowsError(try RepairPixels.render(image, regions: [h, other], alpha: true, ai: true))
+        let task = Task.detached {
+            withUnsafeCurrentTask { $0?.cancel() }
+            _ = try RepairPixels.render(image, regions: [h], alpha: true, ai: true)
+        }
+        do { try await task.value; XCTFail("未响应取消") } catch is CancellationError { }
+    }
+}

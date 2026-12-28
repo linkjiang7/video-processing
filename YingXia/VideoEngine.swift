@@ -134,6 +134,7 @@ struct VideoPlan {
     let pitch: AVAudioTimePitchAlgorithm
     let budget: VideoBudget
     let repairs: [RepairRegion]
+    let aiRepair: Bool
     let sourceStart: Double
 
     init(job: Job, source: AVAssetTrack, audio: AVAssetTrack?, clip: CMTimeRange) async throws {
@@ -215,6 +216,7 @@ struct VideoPlan {
         self.timing = timing
         self.reverse = job.tool == .reverse
         self.repairs = job.tool == .repairVideo ? options.repairs : []
+        self.aiRepair = job.tool == .repairVideo && options.aiRepair
         self.sourceStart = clip.start.seconds
         self.pitch = job.tool == .speed && !options.keepPitch ? .varispeed : .spectral
 

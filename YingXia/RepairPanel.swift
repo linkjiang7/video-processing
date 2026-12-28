@@ -45,6 +45,7 @@ private struct PreviewRequest: Equatable {
     let enabled: Bool
     let regions: [RepairRegion]
     let alpha: Bool
+    let ai: Bool
 }
 
 private struct RepairSnapshot {
@@ -74,6 +75,14 @@ struct RepairPanel: View {
     @State private var whiteWarning: String?
     @State private var sampling: RepairRegion?
 
+    private var keyText: String {
+        if options.aiRepair {
+            if result == nil { return "正在本机进行 AI 修补…" }
+            return video ? "AI 单帧预览。导出时还会参考相邻帧。" : "AI 修补预览。原尺寸导出时细节可能略有差异。"
+        }
+        return "缩略图预览，导出后的细节可能略有差异。"
+    }
+
     private var video: Bool { duration > 0 }
     private var limit: Int { video ? 12 : 48 }
     private var rate: Double { frame?.fps ?? 30 }
@@ -85,7 +94,7 @@ struct RepairPanel: View {
     }
     private var request: PreviewRequest {
         PreviewRequest(time: frame?.time == time ? time : nil, enabled: display == .result,
-                       regions: shown, alpha: !video && options.imageFormat == "png")
+                       regions: shown, alpha: !video && options.imageFormat == "png", ai: options.aiRepair)
     }
     private var snapshot: RepairSnapshot {
         RepairSnapshot(regions: options.repairs, focus: focus, time: time)
@@ -107,9 +116,23 @@ struct RepairPanel: View {
                     if let previewError {
                         Text(previewError).foregroundStyle(.red)
                     } else {
-                        Text(shown.isEmpty ? "当前画面没有选区。" : "缩略图预览，导出后的细节可能略有差异。")
+                        Text(shown.isEmpty ? "当前画面没有选区。" :
+                             keyText)
+                            .accessibilityIdentifier("repair.previewStatus")
                             .foregroundStyle(.secondary)
                     }
+                }
+                Toggle(isOn: $options.aiRepair) {
+                    Label("AI 自然修补", systemImage: "sparkles")
+                        .font(.subheadline.weight(.medium))
+                }
+                .accessibilityIdentifier("repair.ai")
+                if options.aiRepair {
+                    Text(video
+                         ? "本机补画并参考相邻帧，耗时较长。建议先试一小段，换位时请分段。"
+                         : "本机补画，保留选区外的原图。白色水印可先提取白字，减少误涂。")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .foregroundStyle(.secondary)
                 }
                 if let hint { Text(hint).foregroundStyle(.secondary) }
             }
@@ -473,7 +496,7 @@ struct RepairPanel: View {
         guard key.enabled, let frame, key.time == time, !key.regions.isEmpty else { return }
         do {
             let task = Task.detached(priority: .userInitiated) {
-                try RepairPixels.render(frame.image, regions: key.regions, alpha: key.alpha)
+                try RepairPixels.render(frame.image, regions: key.regions, alpha: key.alpha, ai: key.ai)
             }
             let preview = try await withTaskCancellationHandler {
                 try await task.value

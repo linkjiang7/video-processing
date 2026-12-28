@@ -80,7 +80,7 @@ enum WhiteSampler {
 }
 
 enum RepairPixels {
-    static func render(_ image: CGImage, regions: [RepairRegion], alpha: Bool) throws -> CGImage {
+    static func render(_ image: CGImage, regions: [RepairRegion], alpha: Bool, ai: Bool = false) throws -> CGImage {
         try Task.checkCancellation()
         let w = image.width, h = image.height
         let mask = try RepairMask(width: w, height: h, regions: regions)
@@ -88,8 +88,14 @@ enum RepairPixels {
         surface.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
         guard let bytes = surface.data else { throw MediaError("无法读取待修补的图片。") }
         let row = surface.bytesPerRow
-        try mask.apply(to: UnsafeMutableRawBufferPointer(start: bytes, count: row * h),
-                       stride: row, channels: 4)
+        if !ai || alpha {
+            try mask.apply(to: UnsafeMutableRawBufferPointer(start: bytes, count: row * h),
+                           stride: row, channels: 4)
+        }
+        if ai {
+            let natural = try NaturalRepair(mask: mask)
+            try natural.renderRGBA(bytes.assumingMemoryBound(to: UInt8.self), row: row, alpha: alpha)
+        }
         guard let result = surface.makeImage() else { throw MediaError("无法生成修补后的图片。") }
         return result
     }
@@ -99,14 +105,17 @@ enum RepairPixels {
 /// so only lock those for reading and write to a separate, recyclable buffer.
 final class VideoRepair {
     private let regions: [RepairRegion]
+    private let ai: Bool
+    private var natural: NaturalRepair?
     private var active: [RepairRegion] = []
     private var masks: [RepairMask] = []
     private var pool: CVPixelBufferPool?
     private var width = 0
     private var height = 0
 
-    init(regions: [RepairRegion]) {
+    init(regions: [RepairRegion], ai: Bool = false) {
         self.regions = regions
+        self.ai = ai
     }
 
     private func outputBuffer(width: Int, height: Int) throws -> CVPixelBuffer {
@@ -137,7 +146,11 @@ final class VideoRepair {
     func render(_ source: CVPixelBuffer, time: Double) throws -> CVPixelBuffer {
         try Task.checkCancellation()
         let visible = regions.filter { $0.active(at: time) }
-        if visible.isEmpty { return source }
+        if visible.isEmpty {
+            active = []
+            natural = nil
+            return source
+        }
         guard CVPixelBufferGetPixelFormatType(source) == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
               CVPixelBufferGetPlaneCount(source) == 2 else {
             throw MediaError("不支持当前视频的像素格式。")
@@ -148,6 +161,7 @@ final class VideoRepair {
                 try RepairMask(width: CVPixelBufferGetWidthOfPlane(source, plane),
                                height: CVPixelBufferGetHeightOfPlane(source, plane), regions: visible)
             }
+            natural = ai ? try NaturalRepair(mask: masks[0]) : nil
             active = visible
         }
         guard CVPixelBufferLockBaseAddress(source, .readOnly) == kCVReturnSuccess else {
@@ -175,8 +189,14 @@ final class VideoRepair {
                 output.advanced(by: y * writeStride).copyMemory(from: input.advanced(by: y * readStride),
                                                                 byteCount: count)
             }
-            let data = UnsafeMutableRawBufferPointer(start: output, count: writeStride * mask.height)
-            try mask.apply(to: data, stride: writeStride, channels: channels)
+            if !ai {
+                let data = UnsafeMutableRawBufferPointer(start: output, count: writeStride * mask.height)
+                try mask.apply(to: data, stride: writeStride, channels: channels)
+            }
+        }
+        if ai {
+            guard let natural else { throw MediaError("AI 修补未能初始化。") }
+            try natural.renderVideo(source, to: dest, mask: masks[0], time: time)
         }
         return dest
     }
