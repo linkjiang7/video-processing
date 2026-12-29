@@ -1,8 +1,10 @@
-# 映匣 · 安卓离线版 1.2.0 试用版
+# 映匣 · 安卓离线版 1.3.0 试用版
 
-**[下载 1.2.0 安卓去水印 APK](https://github.com/linkjiang7/video-processing/releases/download/all-v1.2.0-rc.2/YingXia-Android.apk)** · [新版说明与校验](https://github.com/linkjiang7/video-processing/releases/tag/all-v1.2.0-rc.2)
+**[下载 1.3.0 安卓影像工具 APK](https://github.com/linkjiang7/video-processing/releases/download/all-v1.3.0-rc.1/YingXia-Android.apk)** · [新版说明与校验](https://github.com/linkjiang7/video-processing/releases/tag/all-v1.3.0-rc.1)
 
-新增[图片和视频去水印](../docs/repair.md)。共 15 项工具，图片和视频均支持框选、提取白字和撤销。图片可用画笔，视频可手动分段换位。APK 使用与原版相同的签名。网页触屏模拟和包内资源核对已完成，1.2.0 暂未在 iQOO 13 上实测。
+共 17 项工具，新增[拍立得壁纸和图片加水印](../docs/studio.md)。[图片和视频去水印](../docs/repair.md)提供快速修补、提取白字和撤销。图片可用画笔，视频可手动分段换位。AI 自然修补请使用 iOS 或 Windows 本机窗口。
+
+Android 14 模拟器已用同一证书从 1.2.0 覆盖安装，实测系统文件选择器导入四张图、导出 1440 × 3120 壁纸和 800 × 560 平铺文字水印，并从下载目录读回。新版尚未在 iQOO 13 真机复测。
 
 下方二维码和真机测试对应旧版 1.1.3。
 
@@ -32,8 +34,8 @@ APK 未申请联网和全盘存储权限。通过系统文档选择器打开选�
 | 核对项 | 值 |
 | --- | --- |
 | 应用标识 | `cn.yingxia.offline` |
-| 试用版 | 1.2.0（10203） |
-| 试用版 APK SHA-256 | `bab86f9e45a356f8e787689c19856379e16272e749132175451d5cc08a5f7d9d` |
+| 试用版 | 1.3.0（10300） |
+| 试用版 APK SHA-256 | `4abeb0fdcf691d1e79158260e1b3ae5d24e5c22af1812f4869d8553f18d47d4d` |
 | 旧版 | 1.1.3（10103） |
 | 旧版 APK SHA-256 | `3340f3f953b5c612a3973a2f9fdc917a8ce6db22d7cd287c926fcc881aebe4d8` |
 | 签名证书 SHA-256 | `5daae96e3409b5d2d197b05255b678b2cf20652765710591f304ecfc43c732c2` |

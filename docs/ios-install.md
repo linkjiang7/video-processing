@@ -1,6 +1,8 @@
 # 在 iPhone 上试用映匣
 
-**[1.2.0 去水印试装包](https://github.com/linkjiang7/video-processing/releases/download/all-v1.2.0-rc.2/YingXia-iOS-unsigned.ipa)** 可在 Windows 上使用和旧版相同的签名流程。安装时选择下载的新版 IPA。沿用试装标识 com.linkjiang7.yingxia.trial，更新前请先保存需要的导出结果。[查看新版本校验文件](https://github.com/linkjiang7/video-processing/releases/tag/all-v1.2.0-rc.2)。
+**[1.3.0 AI 修补试装包](https://github.com/linkjiang7/video-processing/releases/download/all-v1.3.0-rc.1/YingXia-iOS-unsigned.ipa)** 可在 Windows 上使用和旧版相同的签名流程。安装时选择下载的新版 IPA。沿用试装标识 com.linkjiang7.yingxia.trial，更新前请先保存需要的导出结果。[查看新版本校验文件](https://github.com/linkjiang7/video-processing/releases/tag/all-v1.3.0-rc.1)。
+
+新版是 1.3.0（133），支持[本机 AI 去水印、拍立得壁纸和图片加水印](studio.md)。请保留旧版，使用相同的试装账户与签名团队。只更新同一应用，若提示撤销其他证书或卸载，请先取消。
 
 如果要从源码复现，使用已通过验收的构建原件运行以下命令。脚本核对标识、资源和权限声明，只更改试装标识，不会签名，不会覆盖原文件。
 
@@ -30,7 +32,7 @@ python3 scripts/package-ios-trial.py YingXia-unsigned.ipa YingXia-iOS-unsigned.i
 2. 按[设备连接说明](https://support.apple.com/zh-cn/108643)准备 iTunes 或 Apple 设备。用支持传输数据的线连接并解锁 iPhone。受信任的电脑可以访问设备上的部分内容，请先阅读[信任电脑的含义](https://support.apple.com/zh-cn/109054)。
 3. 如果选择第三方签名，请自行核对 [iloader 项目和发布文件](https://github.com/nab138/iloader/releases)。其 Windows 2.4.5 版安装程序没有 Windows 发布者签名。校验值可以核对文件一致性，无法保证软件安全。不要关闭系统防护。
 4. 在 iloader 里选择当前连接的 iPhone。要使用简体中文，打开 **Settings → Language → Simplified Chinese（简体中文）**。仅在你信任该工具时亲自登录测试用 Apple 账户并完成双重认证，不必退出手机上的 iCloud。可以不勾选「保存凭据」。
-5. 点 **导入 IPA（Import IPA）**，选中刚下载的 `YingXia-Test.ipa`。等待签名和安装完成。无需安装其他手机应用，也无需导出或分享配对文件。
+5. 点 **导入 IPA（Import IPA）**，选中 1.3.0 的 `YingXia-iOS-unsigned.ipa`。等待签名和安装完成。无需安装其他手机应用，也无需导出或分享配对文件。
 6. 如果手机提示开发者未受信任，在「设置 → 通用 → VPN 与设备管理」只核对并信任自己用于签名的账户。如果系统要求开启[开发者模式](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device)，请先查看安全提示，再决定是否开启，按系统提示重启并确认。
 
 **如果提示撤销已有证书，请先取消。** 其他应用可能仍在使用这些证书。不要向他人发送密码、验证码、证书或配对文件。
@@ -41,7 +43,7 @@ python3 scripts/package-ios-trial.py YingXia-unsigned.ipa YingXia-iOS-unsigned.i
 
 1. 先把需要保留的成品存到相册或「文件」。保留手机上的映匣。
 2. 用数据线重新连接并解锁手机，在 iloader 里选择同一台设备和上次签名时用的 Apple 账户。
-3. 再点一次「导入 IPA」，选择同一个 `YingXia-Test.ipa`，等签名、安装完成后打开映匣核对。「刷新设备」只更新设备列表。
+3. 再点一次「导入 IPA」，选择与当前版本匹配的 IPA（1.3.0 为 `YingXia-iOS-unsigned.ipa`），等签名、安装完成后打开映匣核对。「刷新设备」只更新设备列表。
 4. 若已过期打不开，仍可按上面的步骤重新签名。出现证书冲突时先停止，不要随意撤销证书或卸载应用。
 
 ## 使用 Mac 和 Xcode

@@ -1,8 +1,8 @@
 # 图片和视频去水印
 
-映匣 1.2.0 在原有工具外增加「图片去水印」和「视频去水印」。在首页搜索“去水印”即可找到。仅用于自己拥有或获准编辑的素材。处理在本机完成，导出副本，原文件保持不变。
+映匣 1.3.0 在 iPhone、iPad 和 Windows 本机窗口加入 [AI 自然修补](studio.md)。安卓、单文件网页和手机局域网连接保留快速模式。在首页搜索“去水印”即可找到。仅用于自己拥有或获准编辑的素材。处理在本机完成，导出副本，原文件保持不变。
 
-## 先用样片试一次
+## 1.2.0 快速模式与旧样片
 
 [下载合成图片、视频及处理结果](https://github.com/linkjiang7/video-processing/releases/download/all-v1.2.0-rc.2/YingXia-Repair-Samples.zip) · [下载 1.2.0 试用版](https://github.com/linkjiang7/video-processing/releases/tag/all-v1.2.0-rc.2)
 
@@ -80,7 +80,7 @@
 
 ## 可重复验证
 
-在仓库根目录，按 [Windows 构建说明](../windows/)准备 Python、FFmpeg 和 Chrome，按[离线构建说明](../portable/)生成 HTML。下列测试只使用合成素材。
+在仓库根目录，按 [Windows 构建说明](../windows/)准备 Python、FFmpeg 和 Chrome，按[离线构建说明](../portable/)生成 HTML。下列测试只使用合成素材。AI 和新编辑器测试请见[新版验证方法](studio.md)。
 
 ```powershell
 $python = '.\windows\.venv\Scripts\python.exe'

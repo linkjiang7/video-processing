@@ -1,8 +1,8 @@
 # 映匣 · 单文件离线版
 
-[下载 1.2.0 去水印试用版 HTML](https://github.com/linkjiang7/video-processing/releases/download/all-v1.2.0-rc.2/YingXia-Offline.html) · [新版说明与校验](https://github.com/linkjiang7/video-processing/releases/tag/all-v1.2.0-rc.2)
+[下载 1.3.0 影像工具试用版 HTML](https://github.com/linkjiang7/video-processing/releases/download/all-v1.3.0-rc.1/YingXia-Offline.html) · [新版说明与校验](https://github.com/linkjiang7/video-processing/releases/tag/all-v1.3.0-rc.1)
 
-本分支的 1.2.0 试用版增加[图片与视频去水印](../docs/repair.md)，与安卓共用界面和处理代码。下方 1.1.3 下载链接保留原版。
+1.3.0 提供 17 项工具，包括[拍立得壁纸和图片加水印](../docs/studio.md)。与安卓共用界面和处理代码，去水印提供快速修补。AI 修补请用 iOS 或 Windows 本机窗口。下方 1.1.3 下载链接保留原版。
 
 [下载 YingXia-Offline.html](https://github.com/linkjiang7/video-processing/releases/download/all-v1.1.3/YingXia-Offline.html) 后，用新版桌面 Chrome 或 Edge 打开。文件约 43 MiB，首次启动需要加载内嵌的解码器。无需账号、本地服务器或联网。安卓手机推荐使用[安装包](../android/)，内嵌的是同一份页面。
 
@@ -15,6 +15,7 @@
 | 类别 | 工具 | 使用提示 |
 | --- | --- | --- |
 | 实况 | 视频转实况 | 选取最长 3 秒，下载 ZIP。解压后保留同名 JPG 和 MOV，按 [iPhone 实况指南](../docs/live-transfer.md) 一起导入 |
+| 创作 | 拍立得壁纸、图片加水印 | 一至四张照片，配色和日期可选。图片署名支持平铺、字号和透明度。请点击「下载结果」保存 PNG |
 | 修补 | 图片去水印、视频去水印 | 图片可用画笔或选框，视频可设定时间和手动换位。两者均可提取白字。导出副本后请及时下载 |
 | 图片 | 格式转换、图片压缩、清除 EXIF、长图拼接 | 支持读取 HEIC，可输出 JPG、PNG、WebP、BMP、TIFF、GIF。清除标签不会遮盖画面中的私人信息 |
 | 视频 | 倒放、转 GIF、提取音频、镜像旋转、变速、压缩 | 视频输出最长边不超过 1920 像素。部分源文件可能无法在浏览器直接预览 |
@@ -49,6 +50,7 @@ $python = '.\windows\.venv\Scripts\python.exe'
 & $python -X utf8 portable/recovery_test.py
 & $python -X utf8 portable/repair_test.py
 & $python -X utf8 windows/test_repair_ui.py --offline
+& $python -X utf8 windows/test_studio_ui.py --offline portable/offline.html
 ```
 
 第一步生成合成素材。随后检查 27 组转换、原有 13 项离线界面操作、2 个去水印工具、29 个引擎产物，以及带旋转信息的 10 位 HEVC 竖屏视频。触屏测试覆盖纵向滚动、水平拖动、轻点与键盘，PNG 测试检查全部 8 种 EXIF 方向。界面测试在断网浏览器中记录网络请求，另行验证预览、下载和任务清理。

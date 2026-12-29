@@ -1,27 +1,28 @@
 # 映匣 · Windows 便携版
 
-[下载 1.2.0 去水印试用版 ZIP](https://github.com/linkjiang7/video-processing/releases/download/all-v1.2.0-rc.2/YingXia-Windows-x64.zip) · [新版说明与校验](https://github.com/linkjiang7/video-processing/releases/tag/all-v1.2.0-rc.2)
+[下载 1.3.0 影像工具试用版 ZIP](https://github.com/linkjiang7/video-processing/releases/download/all-v1.3.0-rc.1/YingXia-Windows-x64.zip) · [新版说明与校验](https://github.com/linkjiang7/video-processing/releases/tag/all-v1.3.0-rc.1)
 
-1.2.0 试用版增加[图片与视频去水印](../docs/repair.md)。以下为原版下载，保留原有 13 项工具。
+1.3.0 支持[本机 AI 去水印、拍立得壁纸和图片加水印](../docs/studio.md)。在映匣电脑窗口打开 AI，手机局域网界面仍使用快速修补。下方旧版本下载保留原有 13 项工具。
 
 **[下载 Windows x64 便携版](https://github.com/linkjiang7/video-processing/releases/download/windows-v1.1.0/YingXia-Windows-x64.zip)** · [下载离线使用说明](https://github.com/linkjiang7/video-processing/releases/download/windows-v1.1.0/YingXia-Windows-Guide.html) · [版本、校验值与源码](https://github.com/linkjiang7/video-processing/releases/tag/windows-v1.1.0)
 
 Windows 10 / 11 x64，在本机处理视频、图片和音频。便携包包含 Python 运行环境和 FFmpeg。无需安装 Python、登录或购买服务。
 
 1. 下载 `YingXia-Windows-x64.zip`，右键选「全部解压」，选择有写入权限的文件夹。
-2. 打开解压后的「映匣」文件夹，双击 **映匣.exe**。请让 `_internal`、`bin` 和 EXE 保持在同一目录。
+2. 打开解压后的「映匣」文件夹，双击 **映匣.exe**。请让 `_internal`、`bin`、`models` 和 EXE 保持在同一目录。
 3. 选择工具，拖入素材或点击选择文件。导出结果默认放在程序旁的「导出」文件夹，重名自动编号。可在工具页更改位置。更新版本前请保留自己的导出文件。
 
-程序未使用 Windows 发布者证书签名。请从本仓库下载，保留系统防护。可在 PowerShell 中运行 `Get-FileHash .\YingXia-Windows-x64.zip`，与[校验清单](https://github.com/linkjiang7/video-processing/releases/download/windows-v1.1.0/SHA256SUMS.txt)对照。如启动时报缺少 WebView2，可查看[微软提供的运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。
+程序未使用 Windows 发布者证书签名。请从本仓库下载，保留系统防护。可在 PowerShell 中运行 `Get-FileHash .\YingXia-Windows-x64.zip`，与[校验清单](https://github.com/linkjiang7/video-processing/releases/download/all-v1.3.0-rc.1/SHA256SUMS.txt)对照。如启动时报缺少 WebView2，可查看[微软提供的运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。
 
 ![映匣 Windows 工具箱首页](docs/home.png)
 
-## 1.2.0 的 15 项工具
+## 1.3.0 的 17 项工具
 
 | 类别 | 支持内容 |
 | --- | --- |
 | 实况照片 | 视频截取最长 3 秒，选封面，可保留原声。生成配对的 JPG 和 MOV |
-| 修补 | 图片与视频均可框选、提取白字并拖动分隔线比较。图片支持画笔和透明 PNG。视频可手动分段换位、保留原声或静音 |
+| 创作 | 拍立得壁纸、图片加水印。支持中文、日期印记和三种署名位置 |
+| 修补 | 图片与视频均可用本机 AI，支持框选、提取白字并拖动分隔线比较。图片支持画笔和透明 PNG。视频可手动分段换位、保留原声或静音 |
 | 图片 | 格式转换、按画质或 KB 压缩、清除 EXIF、横向或纵向拼接。可输出 JPG、PNG、WebP、HEIC、AVIF、BMP、TIFF、GIF |
 | 视频 | 倒放、转 GIF、提取音频、镜像与旋转、0.25 至 4 倍变速、按画质或目标大小压缩 |
 | 音频 | 格式转换、裁剪和淡入淡出。可输出 MP3、M4A、WAV、FLAC、AAC、OGG、Opus |
@@ -32,12 +33,13 @@ Windows 10 / 11 x64，在本机处理视频、图片和音频。便携包包含 
 
 ## 从源码构建
 
-下列命令在 Windows PowerShell 的 `windows` 目录执行。使用 x64 CPython 3.13，发布环境为 3.13.13。安装依赖和首次下载 FFmpeg 需要联网。
+下列命令在 Windows PowerShell 的 `windows` 目录执行。使用 x64 CPython 3.13，发布环境为 3.13.13。安装依赖和首次下载模型和 FFmpeg 需要联网。
 
 ```powershell
 py -3.13 -m venv .venv
 $python = '.\.venv\Scripts\python.exe'
 & $python -m pip install -r requirements.txt
+& $python -X utf8 ..\scripts\prepare-repair.py windows
 & $python -X utf8 build.py --download-ffmpeg
 ```
 
@@ -49,7 +51,7 @@ $python = '.\.venv\Scripts\python.exe'
 
 ## 测试
 
-先准备好上述 Python 环境和 `bin` 目录。按顺序运行，第一条会在 `test` 生成合成视频、测试音和含模拟定位的图片。界面测试使用本机 Chrome。要使用独立的实况标识检查，可将 ExifTool 13.68 和配套目录放在 `resources\exiftool-13.68_64`。
+先准备好上述 Python 环境和 `bin` 目录。按顺序运行，第一条会在 `test` 生成合成视频、测试音和含模拟定位的图片。界面测试使用本机 Chrome。最后一项创作测试还需要先[构建离线网页](../portable/)。要使用独立的实况标识检查，可将 ExifTool 13.68 和配套目录放在 `resources\exiftool-13.68_64`。
 
 ```powershell
 & $python -X utf8 test_engine.py
@@ -57,6 +59,9 @@ $python = '.\.venv\Scripts\python.exe'
 & $python -X utf8 check_ui.py
 & $python -X utf8 test_repair.py
 & $python -X utf8 test_repair_ui.py --desktop
+& $python -X utf8 test_ai.py
+& $python -X utf8 test_ai_ui.py
+& $python -X utf8 test_studio_ui.py --offline ..\portable\offline.html
 $zip = Get-ChildItem -Path '.\dist-*\YingXia-Windows-x64.zip' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
 & $python -X utf8 verify_package.py $zip.FullName
 ```

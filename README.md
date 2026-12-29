@@ -1,14 +1,28 @@
 # 视频处理
 
-**映匣** 是一款中文媒体工具箱，提供安卓、Windows、iPhone / iPad 和单文件网页四种版本。1.2.0 试用版共 15 项工具，包含图片和视频去水印。素材在本机处理。Windows 版还可以手动开启手机局域网连接。
+**映匣** 是一款中文媒体工具箱，提供安卓、Windows、iPhone / iPad 和单文件网页四种版本。1.3.0 试用版共 17 项工具，新增拍立得壁纸、图片加水印，iPhone、iPad 和 Windows 本机窗口支持 AI 去水印。素材在本机处理。Windows 版还可以手动开启手机局域网连接。
 
-## 去水印试用版 1.2.0 RC2
+## 影像工具试用版 1.3.0 RC1
 
-**[Windows 便携版](https://github.com/linkjiang7/video-processing/releases/download/all-v1.2.0-rc.2/YingXia-Windows-x64.zip) · [安卓 APK](https://github.com/linkjiang7/video-processing/releases/download/all-v1.2.0-rc.2/YingXia-Android.apk) · [iPhone 未签名 IPA](https://github.com/linkjiang7/video-processing/releases/download/all-v1.2.0-rc.2/YingXia-iOS-unsigned.ipa) · [单文件网页](https://github.com/linkjiang7/video-processing/releases/download/all-v1.2.0-rc.2/YingXia-Offline.html)**
+**[Windows 便携版](https://github.com/linkjiang7/video-processing/releases/download/all-v1.3.0-rc.1/YingXia-Windows-x64.zip) · [安卓 APK](https://github.com/linkjiang7/video-processing/releases/download/all-v1.3.0-rc.1/YingXia-Android.apk) · [iPhone 未签名 IPA](https://github.com/linkjiang7/video-processing/releases/download/all-v1.3.0-rc.1/YingXia-iOS-unsigned.ipa) · [单文件网页](https://github.com/linkjiang7/video-processing/releases/download/all-v1.3.0-rc.1/YingXia-Offline.html)**
 
-[下载试用样片和成品](https://github.com/linkjiang7/video-processing/releases/download/all-v1.2.0-rc.2/YingXia-Repair-Samples.zip) · [版本说明与校验文件](https://github.com/linkjiang7/video-processing/releases/tag/all-v1.2.0-rc.2) · [试用版验收记录](https://github.com/linkjiang7/video-processing/releases/download/all-v1.2.0-rc.2/YingXia-Checks.md)
+[下载试用样片和成品](https://github.com/linkjiang7/video-processing/releases/download/all-v1.3.0-rc.1/YingXia-Studio-Samples.zip) · [版本说明与校验文件](https://github.com/linkjiang7/video-processing/releases/tag/all-v1.3.0-rc.1) · [试用版验收记录](https://github.com/linkjiang7/video-processing/releases/download/all-v1.3.0-rc.1/YingXia-Checks.md)
 
-先解压示例包，打开 `同帧对照.html`，拖动分界线比较实际处理结果。试着在「图片去水印」打开 `船帆白字.png`，框住小字后点「提取白字」。确认绿色没有覆盖想保留的背景，再点「前后对比」或 iPhone 的「修补预览」。图片也可用画笔涂抹。
+[查看新功能和处理步骤](docs/studio.md) · [下载离线使用指南](https://github.com/linkjiang7/video-processing/releases/download/all-v1.3.0-rc.1/YingXia-Guide.html) · [上一个去水印试用版](https://github.com/linkjiang7/video-processing/releases/tag/all-v1.2.0-rc.2)
+
+| 想做什么 | 在映匣里怎么做 |
+| --- | --- |
+| 去掉画面中的白字 | 框紧文字，点「提取白字」。检查绿色选区后选择「AI 自然修补」或快速模式。安卓和离线网页提供快速模式 |
+| 拼一张锁屏壁纸 | 选 1 至 4 张图，调相纸、背景、配字和日期。手机外框和时钟仅用于预览 |
+| 加上自己的署名 | 打开「图片加水印」，输入文字，选右下角、全屏平铺或底部居中，再调字号、颜色和不透明度 |
+
+<p align="center">
+  <img src="docs/studio-ai.png" alt="图片去水印" width="27%">
+  <img src="docs/studio-wall.png" alt="拍立得壁纸" width="27%">
+  <img src="docs/studio-mark.png" alt="图片加水印" width="27%">
+</p>
+
+先解压示例包，打开 `同帧对照.html`，拖动分界线比较实际处理结果。试着在「图片去水印」打开 `对照/photo-input.png`，框住小字后点「提取白字」。确认绿色没有覆盖想保留的背景，再点「前后对比」或 iPhone 的「修补预览」。图片也可用画笔涂抹。
 
 如果视频里的角标改变了位置，在换位的第一帧点「从当前帧换位置」。每段的位置、时间和白字范围可以分别调整。支持撤销和重做。复杂纹理可能留痕，持续移动的角标需要手动分段。请仅处理自有或获授权的素材。
 
@@ -37,14 +51,15 @@
 
 <p align="center"><img src="windows/docs/home.png" width="820" alt="映匣 Windows 版首页，包含实况照片、图片、视频与音频工具"></p>
 
-## iPhone 与 iPad 试用版的 15 项工具
+## iPhone 与 iPad 试用版的 17 项工具
 
 四种版本支持的输出格式有所不同。例如 Windows 支持将音频导出为 MP3，iPhone 与 iPad 版支持以下格式。
 
 | 类别 | 工具 | 导出与设置 |
 | --- | --- | --- |
 | 实况 | 视频转实况 | 截取 0.5 至 3 秒，选封面，可保留声音。支持重新导入已配对的 JPG 和 MOV |
-| 修补 | 图片去水印、视频去水印 | 均支持整框修补和提取白字。图片可用画笔，导出 PNG 或 JPG。视频支持按时间分段换位，导出 MP4，可保留声音 |
+| 创作 | 拍立得壁纸、图片加水印 | 单图或拼贴，四种相纸、三种背景。支持文字署名、平铺和透明度设置，输出 PNG |
+| 修补 | 图片去水印、视频去水印 | 均支持本机 AI、整框修补和提取白字。图片可用画笔，导出 PNG 或 JPG。视频支持按时间分段换位，导出 MP4，可保留声音 |
 | 图片 | 格式转换、压缩、清除 EXIF、长图拼接 | JPG、PNG、HEIC、TIFF，按画质或 KB 压缩，横竖拼接、调序、间距与透明背景 |
 | 视频 | 倒放、转 GIF、提取音频、镜像与旋转、变速、压缩 | 分段倒放画面和声音，0.25 至 4 倍变速，选择音调、静音、分辨率与目标体积 |
 | 音频 | 格式转换、裁剪 | M4A、WAV、CAF、AIFF，支持片段试听和首尾淡入淡出 |
@@ -62,7 +77,7 @@
 
 ## iOS 运行和测试
 
-使用 macOS 和 Xcode 27.3 或更新版本打开 `YingXia.xcodeproj`，选中 `YingXia` 方案和 iOS 27.3 模拟器，按 ⌘R 运行，按 ⌘U 测试。最低部署版本保留 iOS 17。工程只用 Apple 系统框架。真机调试需要在 Signing & Capabilities 中选择自己的 Team，必要时更换 Bundle Identifier。
+在 Mac 上先从仓库根目录运行 `python3 scripts/prepare-repair.py ios` 下载并核验固定版本的 Core ML 模型。用 Xcode 打开 `YingXia.xcodeproj`，选择 `YingXia` 方案和可用的 iPhone 模拟器，按 ⌘R 运行，按 ⌘U 测试。最低部署版本为 iOS 17。模型编入安装包，运行时无需下载。真机调试需要在 Signing & Capabilities 中选择自己的 Team，必要时更换 Bundle Identifier。
 
 ```sh
 # 在安装 Swift 的 macOS 或 Linux 上验证参数、时间轴与视频码率
@@ -71,7 +86,7 @@ bash scripts/verify-core.sh
 bash scripts/verify-ios.sh
 ```
 
-[GitHub Actions](https://github.com/linkjiang7/video-processing/actions/workflows/ios.yml) 提供手动触发的「iOS 验收」。默认选择 `xcode-27` 和 iOS 27.3，另可指定 27.2 或 27.4。临时 Mac 缺少对应运行时时，会通过 Xcode 尝试向 Apple 下载。版本不可用时会明确报错。测试结束时会核对实际的模拟器系统版本。工作流使用合成视频、图片和声音，生成测试报告、模拟器截图及 `YingXia-unsigned.ipa`。该 IPA 未经签名，不能直接安装。工程不含任何开发者证书和描述文件。
+[GitHub Actions](https://github.com/linkjiang7/video-processing/actions/workflows/ios.yml) 提供手动触发的「iOS 验收」。默认选择 `xcode-27` 和 iOS 27.3，另可指定 27.2 或 27.4。选择 `macos-26` 或 `macos-26-intel` 可使用该环境预装的 Xcode 和模拟器。指定 27 系列且临时 Mac 缺少对应运行时时，会通过 Xcode 尝试向 Apple 下载。版本不可用时会明确报错。测试结束时会核对实际的模拟器系统版本。工作流使用合成视频、图片和声音，生成测试报告、模拟器截图及 `YingXia-unsigned.ipa`。该 IPA 未经签名，不能直接安装。工程不含任何开发者证书和描述文件。
 
 验收脚本会按源码逐项核对测试记录。仅当模拟器不支持 HEIC 编码时，允许跳过对应的设备能力测试。选择 27.4 时优先寻找匹配的 Xcode，包括预装的测试版。若 Apple 未向当前 Xcode 提供对应的 [模拟器运行时](https://developer.apple.com/documentation/xcode/downloading-and-installing-additional-xcode-components)，该版本仍待验证。
 
