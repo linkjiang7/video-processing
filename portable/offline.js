@@ -51,7 +51,7 @@ window.YXLocal=(()=>{
   video:['mp4','m4v','mov','mkv','avi','webm','flv','3gp','ts','mts','m2ts','mpg','mpeg','wmv'],
   audio:['mp3','wav','m4a','aac','ogg','opus','flac','wma','aiff','aif','amr','mka','webm','weba','caf','ac3','ape']
  };
- const names={live:'实况',convert:'图片转换',shrink:'图片压缩',privacy:'清除EXIF',repairImage:'图片去水印',repairVideo:'视频去水印',stitch:'长图拼接',reverse:'视频倒放',gif:'动图',extract:'提取音频',rotate:'镜像旋转',speed:'变速',videozip:'视频压缩',audio:'音频转换',trim:'音频裁剪'};
+ const names={wallpaper:'拍立得壁纸',watermark:'图片加水印',live:'实况',convert:'图片转换',shrink:'图片压缩',privacy:'清除EXIF',repairImage:'图片去水印',repairVideo:'视频去水印',stitch:'长图拼接',reverse:'视频倒放',gif:'动图',extract:'提取音频',rotate:'镜像旋转',speed:'变速',videozip:'视频压缩',audio:'音频转换',trim:'音频裁剪'};
  const quiet=()=>new Promise(r=>setTimeout(r,0));
  const busy=j=>j.status==='queued'||j.status==='running';
  function terminate(){if(worker)worker.terminate();worker=null}
@@ -100,7 +100,7 @@ window.YXLocal=(()=>{
   source.delete(id)
  }
  async function convert(j,inputs,p){
-  const groups=j.tool==='stitch'?[inputs]:inputs.map(item=>[item]);
+  const groups=['stitch','wallpaper'].includes(j.tool)?[inputs]:inputs.map(item=>[item]);
   const used=new Set();
   for(let i=0;i<groups.length;i++){
    const group=groups[i];if(j.status==='cancelled')return;
@@ -133,6 +133,7 @@ window.YXLocal=(()=>{
  }
  function submit({tool,files,options},label){
   if(['repairImage','repairVideo'].includes(tool)&&files.length!==1)throw Error('去水印每次处理一个文件');
+  if(['watermark','wallpaper'].includes(tool))YXStudio.validate(tool,files.length,options);
   const entries=files.map(id=>source.get(id));
   if(!entries.length||entries.some(x=>!x))throw Error('素材不可用，请重新选择');
   if(Object.values(jobs).filter(busy).length>=10)throw Error('有较多任务等待中，请稍后再试');

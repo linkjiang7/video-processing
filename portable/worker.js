@@ -238,6 +238,14 @@ async function encode(canvas,ext,q){
 }
 async function imageJob(tool,items,o){
  const {file,info}=items[0];
+ if(tool==='wallpaper'||tool==='watermark'){
+  YXStudio.validate(tool,items.length,o);
+  pmsg(.04,'准备画布');
+  const canvas=pixels(...YXStudio.dimensions(tool,info,o));
+  await YXStudio.render(canvas,tool,items.length,o,i=>decode(items[i].file),pmsg);
+  pmsg(.9,'保存高清 PNG');
+  return [result(await encode(canvas,'png',100),'png')]
+ }
  if(tool==='stitch'){
   const v=o.direction!=='h',gap=+o.gap||0;
   const sizes=items.map(({info:f})=>v?[f.width,f.height]:[f.height,f.width]);

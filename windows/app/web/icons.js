@@ -27,6 +27,8 @@ const paths={
   live:'<circle cx="12" cy="12" r="10" stroke-dasharray=".6 2.55"/><circle cx="12" cy="12" r="6.7"/><circle cx="12" cy="12" r="3.4"/>',
   next:'m9 5 7 7-7 7',go:'M4 12h16m-6-6 6 6-6 6', back:'M20 12H4m6 6-6-6 6-6',
   up:'m5 15 7-7 7 7',down:'m5 9 7 7 7-7',close:'M6 6l12 12M6 18 18 6',
+  wallpaper:'<rect x="5" y="3" width="15" height="18" rx="1.6" transform="rotate(7 12 12)"/><path d="m7 15 4-4 2.5 2.5 2-2L19 16M4 7l-2 12 4 1"/><circle cx="14" cy="8" r="1.2"/>',
+  watermark:'<path d="M4 20h16M4 16h16v-2a3 3 0 0 0-3-3h-2.5C14 9 16 8 16 6a4 4 0 0 0-8 0c0 2 2 3 1.5 5H7a3 3 0 0 0-3 3Z"/>',
   plus:'M12 5v14M5 12h14',add:'M12 16V3m-5 5 5-5 5 5M3 15v4q0 2 2 2h14q2 0 2-2v-4',
   download:'M12 3v13m-5-5 5 5 5-5M3 16v3q0 2 2 2h14q2 0 2-2v-3',
   check:'m4 12 5.4 5.4L20 6.5',

@@ -46,6 +46,7 @@ class Workspace:
         self.cache=Path(tempfile.mkdtemp(prefix='yx-',dir=self.root))
         if remote: self.dest=self.cache/'导出'
         self.dest.mkdir(exist_ok=True)
+        self.preview=None
         self.sources={}
         self.files={}
         self.jobs={}
@@ -66,6 +67,7 @@ class Workspace:
         if self.closed:return
         self.closed=True
         with self.lock:
+            if self.preview: self.preview[2].cancel()
             for j in self.jobs.values():
                 if j['status'] in ('queued','running'): j['_runner'].cancel()
         self.work.put(None)
@@ -82,6 +84,7 @@ class Workspace:
         return info
     def drop(self,ref):
         with self.lock:
+            if self.preview and self.preview[0]==ref: self.preview[2].cancel()
             record=self.sources.pop(ref,None)
             if record and record[2]:
                 if any(ref in j['_ids'] and j['status'] in ('queued','running') for j in self.jobs.values()):return
@@ -93,11 +96,15 @@ class Workspace:
         with self.lock:
             if len([j for j in self.jobs.values() if j['status'] in ('queued','running')])>=20:raise ValueError('任务较多，请稍后再试')
             if any(not isinstance(i,str) or i not in self.sources for i in ids): raise ValueError('素材已过期，请重新添加')
+            if self.remote and options.get('aiRepair') is True:raise ValueError('AI 自然修补仅在本机窗口内可用')
+            if self.preview and self.preview[0] in ids:self.preview[2].cancel()
             items=[self.sources[i][:2] for i in ids]
             if any(i['kind']!=media.TYPES[kind] for _,i in items):raise ValueError('请添加正确类型的素材')
             if kind=='stitch' and len(items)<2:raise ValueError('拼接至少需要 2 张图片')
             if kind in ('repairImage','repairVideo') and len(items)!=1:raise ValueError('去水印每次处理一个文件')
-            groups=[items] if kind=='stitch' else [[i] for i in items]
+            if kind=='watermark' and len(items)!=1:raise ValueError('加水印一次处理 1 张图片')
+            if kind=='wallpaper' and len(items)>4:raise ValueError('拍立得壁纸支持 1 至 4 张图片')
+            groups=[items] if kind in ('stitch','wallpaper') else [[i] for i in items]
             key=token()
             job=dict(id=key,tool=kind,title=media.TOOLS[kind],name=items[0][1]['name'],count=len(items),
                      created=int(time.time()*1000),status='queued',progress=0,message='等待处理',results=[],errors=[],
@@ -195,7 +202,7 @@ def create_app(ws):
         return send_from_directory(ASSETS,name,mimetype=mimes.get(name.split('.')[-1]))
     @app.get(base+'info')
     def info():
-        return jsonify(remote=ws.remote,dest='下载到设备' if ws.remote else str(ws.dest),
+        return jsonify(remote=ws.remote,aiRepair=not ws.remote and (media.ROOT/'models/LaMa.onnx').is_file(),dest='下载到设备' if ws.remote else str(ws.dest),
                        types=dict(image=sorted(media.IMGS),video=sorted(media.VIDEOS),audio=sorted(media.AUDIO)))
     @app.post(base+'add')
     def add():
@@ -224,6 +231,41 @@ def create_app(ws):
         if not record:abort(404)
         path,info,_=record
         return jsonify(media.photo_white(path,info,request.get_json()))
+    @app.post(base+'repair-preview/<ref>')
+    def repair_preview(ref):
+        if ws.remote or not request.content_length or request.content_length > 2*1024*1024:
+            abort(400)
+        options = request.get_json()
+        if not isinstance(options, dict) or options.get('aiRepair') is not True:
+            abort(400)
+        ticket = options.get('ticket')
+        if not isinstance(ticket, str) or not 1 <= len(ticket) <= 64:
+            abort(400)
+        runner = media.Runner()
+        with ws.lock:
+            if ws.closed: abort(410)
+            record = ws.sources.get(ref)
+            if not record: abort(404)
+            if ws.preview: ws.preview[2].cancel()
+            ws.preview = (ref, ticket, runner)
+        try:
+            import natural
+            data = natural.preview(*record[:2], options, runner)
+            return Response(data, mimetype='image/png')
+        finally:
+            with ws.lock:
+                if ws.preview and ws.preview[2] is runner:
+                    ws.preview = None
+    @app.post(base+'stop-preview/<ref>')
+    def stop_preview(ref):
+        if ws.remote or not request.content_length or request.content_length > 256:
+            abort(400)
+        data = request.get_json()
+        if not isinstance(data, dict): abort(400)
+        with ws.lock:
+            if ws.preview and ws.preview[:2] == (ref, data.get('ticket')):
+                ws.preview[2].cancel()
+        return jsonify(ok=True)
     @app.get(base+'source/<ref>')
     def source(ref):
         record=ws.sources.get(ref)

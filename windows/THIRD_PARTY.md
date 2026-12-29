@@ -1,6 +1,6 @@
 # Windows 版的第三方组件
 
-[下载依赖源码与构建信息](https://github.com/linkjiang7/video-processing/releases/download/windows-v1.1.0/YingXia-ThirdParty-Sources.zip) · [查看版本清单](https://github.com/linkjiang7/video-processing/blob/windows-v1.1.0/windows/requirements.txt) · [映匣源码](https://github.com/linkjiang7/video-processing/tree/windows-v1.1.0/windows)
+[下载依赖源码与构建信息](https://github.com/linkjiang7/video-processing/releases/download/windows-v1.1.0/YingXia-ThirdParty-Sources.zip) · [查看版本清单](https://github.com/linkjiang7/video-processing/blob/all-v1.3.0-rc.1/windows/requirements.txt) · [映匣源码](https://github.com/linkjiang7/video-processing/tree/all-v1.3.0-rc.1/windows)
 
 安装包中保留了各组件的许可和著作权信息，见 `第三方许可.zip`、`bin/LICENSE`、`bin/README.txt` 以及各组件自带的说明。下面的项目链接供查阅，处理文件时无需访问。
 
@@ -17,6 +17,11 @@
 - [Pillow 13.0.0](https://github.com/python-pillow/Pillow/tree/13.0.0) 处理图像。随包许可包括所用图像库的声明。
 - [pillow-heif 1.9.0](https://github.com/bigcat88/pillow_heif/tree/v1.9.0) 提供 HEIF 支持。其源码使用 BSD-3-Clause，作者在 `LICENSES_bundled.txt` 中将二进制轮子标为 GPLv2。依赖源码包中提供该版本及 [libheif 1.23.7](https://github.com/strukturag/libheif/tree/v1.23.7)、[libde265 1.1.3](https://github.com/strukturag/libde265/tree/v1.1.3)、[x265 4.3](https://github.com/Multicorewareinc/x265/tree/4.3) 的源码。前两者的库使用 LGPLv3，x265 使用 GPLv2。Windows 轮子还包括 MinGW-w64 运行时组件，许可说明随轮子提供。
 - [piexif](https://github.com/hMatoba/Piexif) 用于写入实况照片的 JPEG 标识。
+
+## 本地 AI 修补
+
+- 使用 Roman Suvorov 等研发的 [LaMa](https://github.com/advimman/lama) 和经 Carve 转换、OpenCV 发布的 [ONNX 模型](https://huggingface.co/opencv/inpainting_lama/tree/aee6d22f0a13e5e35af1c9a1c3afd62841fc6f3f)。模型改动和 Apache 2.0 许可见第三方许可压缩包内的 LaMa-LICENSE.txt。构建脚本修改形状声明，保留原权重和算子。
+- 通过 [ONNX Runtime](https://github.com/microsoft/onnxruntime) 的 CPU 后端推理，使用 [NumPy](https://numpy.org/) 处理像素。许可及第三方声明随程序保留。ONNX Python 包仅在准备模型时使用。
 
 ## 桌面运行环境
 

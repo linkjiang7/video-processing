@@ -61,11 +61,54 @@ def transfer(address, target, size, digest, offline):
                 pending.unlink(missing_ok=True)
 
 
+WIN = "https://huggingface.co/opencv/inpainting_lama/resolve/aee6d22f0a13e5e35af1c9a1c3afd62841fc6f3f/inpainting_lama_2025jan.onnx"
+WIN_SOURCE = (92591623, "7df918ac3921d3daf0aae1d219776cf0dc4e4935f035af81841b40adcf74fdf2")
+WIN_MODEL = (90989683, "2586a9ec1f6851223b9e2c88ed2252d44ed4cbc7351f83929ae94cb4f54f39b8")
+
+
+def prepare_windows(offline):
+    dest = ROOT / "windows" / "models"
+    output = dest / "LaMa.onnx"
+    if matches(output, *WIN_MODEL):
+        print("Verified", output.name)
+        return
+    if offline:
+        raise SystemExit("Run python scripts/prepare-repair.py windows before building the app")
+    source = dest / "opencv-lama.onnx"
+    transfer(WIN, source, *WIN_SOURCE, False)
+    import onnx  # build-time only, never part of the inference runtime
+    model = onnx.load(source, load_external_data=False)
+    if any(t.external_data for t in model.graph.initializer):
+        raise SystemExit("Expected a standalone ONNX graph")
+    onnx.checker.check_model(model)
+    # Keep all weights and operators. The Fourier blocks derive their shape at
+    # run time. Allow a square crop at a multiple of 8 for smaller/temporal jobs.
+    for value in list(model.graph.input) + list(model.graph.output):
+        shape = value.type.tensor_type.shape.dim
+        shape[0].dim_value = 1
+        for axis in shape[2:]:
+            axis.dim_param = "side"
+    del model.graph.value_info[:]
+    onnx.checker.check_model(model)
+    with NamedTemporaryFile(dir=dest, delete=False) as tmp:
+        pending = Path(tmp.name)
+    try:
+        onnx.save(model, pending)
+        if not matches(pending, *WIN_MODEL):
+            raise SystemExit("Unexpected ONNX export. Install the pinned build dependencies.")
+        pending.replace(output)
+    finally:
+        pending.unlink(missing_ok=True)
+    print("Verified", output.name)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("platform", choices=("ios",))
+    parser.add_argument("platform", choices=("ios", "windows"))
     parser.add_argument("--check", action="store_true", help="Fail on missing or corrupt data without downloading")
     args = parser.parse_args()
+    if args.platform == "windows":
+        prepare_windows(args.check)
     if args.platform == "ios":
         dest = ROOT / "YingXia" / "RepairNet.mlpackage"
         for name, (size, digest) in IOS_FILES.items():

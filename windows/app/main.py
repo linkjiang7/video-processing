@@ -101,7 +101,36 @@ def run():
         if phone:phone.close()
         desktop.close()
 
+def check_studio():
+    """Packaged smoke test. Synthetic pixels, no server or device access."""
+    from PIL import Image, ImageDraw, ImageChops
+    with tempfile.TemporaryDirectory(prefix='yx-studio-') as folder:
+        out=Path(folder)
+        source=out/'photo.png'
+        original=Image.new('RGB',(256,192),'#2d6698')
+        ImageDraw.Draw(original).rectangle((97,74,158,93),fill='white')
+        original.save(source)
+        items=[(source,media.inspect(source))]
+        def apply(kind,data,count=1):
+            result=media.process(kind,items*count,data,out,media.Runner())
+            with Image.open(result[0]) as picture:
+                return picture.convert('RGB')
+        mark=apply('watermark',dict(text='@映匣',placement='tiled'))
+        assert ImageChops.difference(mark,original).getbbox()
+        paper=apply('wallpaper',dict(caption='一日晴',backdrop='mist',paper='film'),4)
+        assert paper.size==(1440,3120) and paper.getpixel((720,200))[0]>100
+        ai=apply('repairImage',dict(aiRepair=True,regions=[dict(type='rect',x=.36,y=.36,w=.28,h=.16)]))
+        assert ai.getpixel((120,80))[0] < 165 and ai.getpixel((30,25))==original.getpixel((30,25))
+
+
 if __name__=='__main__':
+    if sys.argv[1:]==['--check-studio']:
+        try:
+            check_studio()
+        except Exception:
+            (ROOT/'自检错误.log').write_text(traceback.format_exc(),encoding='utf8')
+            sys.exit(1)
+        sys.exit(0)
     try:run()
     except Exception as e:
         try:(ROOT/'启动错误.log').write_text(traceback.format_exc(),encoding='utf8')

@@ -8,6 +8,8 @@ const deck={
  shrink:['图片压缩','调整画质或指定文件大小','image','green','体积 缩小 kb 压缩图片','压缩图片'],
  privacy:['清除 EXIF','移除位置、设备和拍摄信息','image','green','去除 隐私 gps 元数据 照片','清除信息'],
  repairImage:['图片去水印','框选、提取白字或画笔修补','image','green','去水印 水印 修复 修补 去除 消除 擦除 文字 白字 贴纸 日期 logo','导出修补图片'],
+ wallpaper:['拍立得壁纸','一到四张照片，拼成锁屏壁纸','image','green','壁纸 锁屏 拍立得 相纸 拼图 胶片 polaroid','保存高清壁纸'],
+ watermark:['图片加水印','添加署名或全屏平铺文字','image','green','加水印 添加水印 署名 文字 版权 标记 日期','导出水印图片'],
  stitch:['长图拼接','横向或纵向拼接多张图片','image','green','合并 拼图','拼接图片'],
  repairVideo:['视频去水印','框选、提取白字或分段换位','video','blue','去水印 水印 修复 修补 去除 消除 擦除 角标 台标 logo','导出修补视频'],
  reverse:['视频倒放','反向播放画面和声音','video','blue','倒播 逆放 反转','倒放视频'],
@@ -40,9 +42,141 @@ const busy=j=>j&&['queued','running'].includes(j.status);
 const type=()=>deck[tool][2];
 const limited=()=>['live','gif','trim'].includes(tool);
 const repairing=()=>tool==='repairImage'||tool==='repairVideo';
-const single=()=>limited()||repairing();
+const single=()=>limited()||repairing()||tool==='watermark';
+function studioDefaults(k){return ['wallpaper','watermark'].includes(k)?YXStudio.defaults(k):{...options[k]}}
+const designing=()=>tool==='wallpaper'||tool==='watermark';
+const collage=()=>tool==='wallpaper'||tool==='stitch';
+let stageRequest=0,stageDraw=0,proofImages=[];
+function cancelStudio(){
+ stageRequest++;cancelAnimationFrame(stageDraw);proofImages=[]
+}
+function studioReady(){
+ if(!designing())return true;
+ try{YXStudio.validate(tool,files.length,prefs);return true}catch{return false}
+}
+function studioStage(){
+ const wall=tool==='wallpaper',now=new Date();
+ return '<div class="st-stage '+(wall?'st-wall':'st-mark')+'"><div class="st-mount"><canvas aria-label="成品预览"></canvas>'+
+ (wall?'<div aria-hidden="true" class="st-lock"><i></i><span>'+esc(now.toLocaleDateString('zh-CN',{month:'long',day:'numeric',weekday:'long'}))+'</span><b>'+esc(now.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false}))+'</b><u></u></div>':'')+
+ '</div></div><div class="st-status"><span id="st-spec">正在生成预览…</span>'+
+ (wall?'<button class="text" data-do="lockproof"></button>':'<button data-do="compare-mark" class="text">查看原图</button>')+'</div>'
+}
+function studioUpdate(){
+ const canvas=$('.st-mount canvas');if(!canvas||!files.length)return;
+ const wall=tool==='wallpaper',p=prefs,k=tool,images=proofImages;
+ const [w,h]=YXStudio.dimensions(k,files[0],p),rev=++stageRequest;
+ const hint=$('#st-spec'),mount=canvas.parentElement;
+ const edge=Math.min(1,1440/Math.max(w,h));
+ mount.style.setProperty('--st-ratio',w/h);
+ mount.classList.toggle('st-device',wall&&p.lock);
+ mount.classList.toggle('st-night',p.backdrop==='night');
+ if(wall){
+  $('.st-lock').hidden=!p.lock;
+  $('[data-do="lockproof"]').textContent=p.lock?'只看壁纸':'模拟锁屏'
+ }
+ if(!wall)$('[data-do="compare-mark"]').textContent='查看原图';
+ const msg=w+' × '+h+' px · PNG';
+ hint.textContent=msg;
+ cancelAnimationFrame(stageDraw);
+ stageDraw=requestAnimationFrame(async()=>{
+  try{
+   const list=await Promise.all(images);
+   if(rev!==stageRequest||!canvas.isConnected)return;
+   const layer=document.createElement('canvas');
+   layer.width=Math.max(1,Math.round(w*edge));layer.height=Math.max(1,Math.round(h*edge));
+   await YXStudio.render(layer,k,list.length,p,async i=>list[i]);
+   if(rev!==stageRequest||!canvas.isConnected)return;
+   canvas.width=layer.width;canvas.height=layer.height;
+   canvas.getContext('2d').drawImage(layer,0,0);
+   try{YXStudio.validate(k,list.length,p)}catch(e){hint.textContent=e.message}
+  }catch{if(rev===stageRequest)hint.textContent='无法预览，请重新选择照片'}
+ })
+}
+function studioAttach(thumb){
+ const wall=tool==='wallpaper';
+ if(wall)alignCrops();
+ proofImages=files.map(f=>{
+  const img=new Image();img.src=thumb(f);
+  const ready=img.decode().then(()=>img);ready.catch(()=>{});return ready
+ });
+ studioUpdate();
+ const area=$('.st-mount');
+ if(!wall)return;
+ let drag=null;
+ area.onpointerdown=e=>{
+  if(e.button!==0||!e.isPrimary)return;
+  const rect=area.querySelector('canvas').getBoundingClientRect();
+  const frames=YXStudio.slots(files.length,rect.height/rect.width,!!YXStudio.clean(prefs.caption));
+  for(let i=frames.length-1;i>=0;i--){
+   const [x,y,s,degree]=frames[i],a=degree*Math.PI/180;
+   const dx=(e.clientX-rect.left-x*rect.width)/rect.width,dy=(e.clientY-rect.top-y*rect.height)/rect.width;
+   if(Math.abs(dx*Math.cos(a)+dy*Math.sin(a))>s/2||Math.abs(dy*Math.cos(a)-dx*Math.sin(a))>s*.606)continue;
+   selected=i;const c=prefs.crops[i],f=files[i],side=Math.min(f.width,f.height)/c.zoom;
+   drag={id:e.pointerId,x:e.clientX,y:e.clientY,a,i,origin:{...c},edge:s*rect.width*(prefs.paper==='film'? .832:.872),fx:f.width/side-1,fy:f.height/side-1};
+   area.setPointerCapture(e.pointerId);
+   $$('.file').forEach((f,j)=>f.classList.toggle('current',i===j));
+   renderFields();break
+  }
+ };
+ area.onpointermove=e=>{
+  if(!drag||drag.id!==e.pointerId)return;
+  const {x,y,a,i,origin,edge,fx,fy}=drag,dx=e.clientX-x,dy=e.clientY-y;
+  const c=prefs.crops[i];
+  if(fx>1e-6)c.x=YXStudio.clamp(origin.x-(dx*Math.cos(a)+dy*Math.sin(a))/edge/fx,0,1);
+  if(fy>1e-6)c.y=YXStudio.clamp(origin.y-(dy*Math.cos(a)-dx*Math.sin(a))/edge/fy,0,1);
+  syncCrop();studioUpdate()
+ };
+ area.onpointerup=area.onlostpointercapture=area.onpointercancel=()=>{drag=null}
+}
+function alignCrops(){
+ prefs.crops=files.map(f=>prefs.crops.find(c=>c.id===f.id)||{...YXStudio.crop(),id:f.id})
+}
+function syncCrop(){
+ const c=prefs.crops[selected];if(!c)return;
+ for(const el of $$('[data-crop]')){
+  el.value=Math.round(c[el.dataset.crop]*100);
+  el.previousElementSibling.querySelector('output').textContent=el.value+'%'
+ }
+}
+function studioFields(){
+ const p=prefs,wall=tool==='wallpaper';
+ const input=(key,title,n,tip)=>field(title+'<output id="st-count">'+YXStudio.measure(p[key])+' / '+n+'</output>',
+  '<input class="st-entry" type="text" data-key="'+key+'" aria-label="'+title+'" placeholder="'+tip+'" value="'+esc(p[key])+'" maxlength="'+n*2+'">');
+ if(!wall){
+  const tabsHead=tabs('tab','编辑水印',[['text','文字与位置'],['style','透明度与字号']]);
+  return tabsHead+(p.tab==='text'?
+   input('text','水印文字',48,'例如 @我的影集')+tabs('placement','位置',[['right','右下角'],['tiled','全屏平铺'],['center','底部居中']]):
+   slider('opacity','不透明度',5,100,1,'%','数值越小，文字越透明')+slider('scale','字号',1.5,10,.1,'%','按照片短边计算，长文字会自动缩小')+
+   tabs('ink','文字颜色',[['light','白色'],['dark','黑色'],['cream','米黄']]))+
+   '<p class="fine">按原图尺寸另存为 PNG，保留透明背景。动图只使用第一帧。</p>'
+ }
+ alignCrops();
+ const c=p.crops[selected];
+ const cropSlider=(key,label,lo,hi)=>field(label+'<output>'+Math.round(c[key]*100)+'%</output>',
+  '<input type="range" min="'+lo+'" max="'+hi+'" step="1" data-crop="'+key+'" aria-label="'+label+'" value="'+Math.round(c[key]*100)+'">');
+ return '<div class="st-swatches">'+tabs('paper','相纸',[['white','经典白框'],['cream','奶油相纸'],['black','暗夜黑框'],['film','复古胶片']])+'</div>'+
+  tabs('backdrop','背景',[['soft','柔和纯底'],['mist','弥散氛围'],['night','深邃夜色']])+
+  input('caption','底部手写配字',24,'可选，写下一句回忆')+
+  '<div class="st-date">'+toggle('showDate','显示日期印记')+(p.showDate?'<input type="date" aria-label="印记日期" data-key="date" min="0001-01-01" max="9999-12-31" value="'+esc(p.date)+'">':'')+'</div>'+
+  select('size','壁纸尺寸',[['phone','手机长屏 · 1440 × 3120'],['device','当前屏幕比例 · 1440 × '+Math.round(p.aspect*1440)],['portrait','9:16 · 1440 × 2560'],['tablet','平板 · 2048 × 2732']])+
+  (c?'<details class="st-crop" '+(p.adjust?'open':'')+'><summary>第 '+(selected+1)+' 张 · 裁切与缩放</summary>'+
+   cropSlider('zoom','缩放',100,300)+cropSlider('x','水平位置',0,100)+cropSlider('y','垂直位置',0,100)+
+   button('resetcrop','还原这张照片','','text')+'</details>':'')+
+  '<p class="fine">点相纸选中照片，拖动调整取景。时钟、锁屏日期和手机边框只供预览。动图只取首帧。</p>'
+}
+function studioInput(el){
+ const key=el.dataset.key;
+ if(el.dataset.crop){
+  prefs.crops[selected][el.dataset.crop]=+el.value/100;syncCrop()
+ }else if(key==='caption'||key==='text'){
+  const n=YXStudio.measure(el.value),limit=key==='text'?48:24;
+  $('#st-count').textContent=n+' / '+limit;$('#st-count').classList.toggle('st-error',n>limit)
+ }else if(key==='showDate')renderFields();
+ studioUpdate();renderTask()
+}
+
 let editor;
-function discardEditor(){editor?.destroy();editor=null}
+function discardEditor(){cancelStudio();editor?.destroy();editor=null}
 function bytes(b){if(b<1024)return b+' B';if(b<1048576)return +(b/1024).toFixed(1)+' KB';if(b<1073741824)return +(b/1048576).toFixed(2)+' MB';return +(b/1073741824).toFixed(2)+' GB'}
 function clock(sec){const cs=Math.round(Math.max(0,sec||0)*100),m=Math.floor(cs/6000),s=((cs%6000)/100).toFixed(2);return `${m.toString().padStart(2,'0')}:${s.padStart(5,'0')}`}
 function facts(f){return [f.ext.toUpperCase(),f.width?`${f.width} × ${f.height}`:'',f.duration?clock(f.duration):'',bytes(f.size)].filter(Boolean).join('  ·  ')}
@@ -51,6 +185,14 @@ async function api(path,data){
  const res=await fetch(path,data===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json','X-Yingxia':'1'},body:JSON.stringify(data)});
  let val;try{val=await res.json()}catch{throw Error('无法读取响应，请检查与电脑的连接')}
  if(!res.ok)throw Error(val.error||'请求失败');return val
+}
+async function aiPreview(id,options,signal){
+ const res=await fetch('repair-preview/'+id,{method:'POST',headers:{'Content-Type':'application/json','X-Yingxia':'1'},body:JSON.stringify(options),signal});
+ if(!res.ok){
+  let reason;try{reason=(await res.json()).error}catch{}
+  throw Error(reason||'AI 预览失败，请缩小选区或重试')
+ }
+ return createImageBitmap(await res.blob())
 }
 function notify(s,error=false){
  const el=$('#toast');el.textContent=s;el.className=error?'bad':'';el.hidden=false;clearTimeout(noticeTimer);
@@ -67,7 +209,7 @@ function rail(){
  <nav>${links}${isNative()?`<button data-do="folder" class="nav">${icon('folder',20)}导出文件夹</button>`:''}</nav>
  <div class="bottom">${isNative()?`<button class="nav" data-do="mobile">${icon('phone',20)}手机连接<i id="dot" class="${mobileOn?'on':''}"></i></button><button class="nav" data-do="browser">${icon('browser',20)}打开网页版</button>`:''}
  <button class="nav" data-do="help">${icon('more',20)}使用帮助</button>
- <div class="local">${icon(cfg.remote?'phone':'privacy',17)}${cfg.remote?'局域网连接':local?'本机离线处理':'仅本机处理'}<small>v1.2</small></div></div>`;
+ <div class="local">${icon(cfg.remote?'phone':'privacy',17)}${cfg.remote?'局域网连接':local?'本机离线处理':'仅本机处理'}<small>v1.3</small></div></div>`;
  updateCount()
 }
 function updateCount(){
@@ -108,7 +250,7 @@ const stash={};
 function openTool(k){
  if(!deck[k])return;
  discardEditor();
- tool=k;active='';files=[];selected=0;prefs={...options[k]};
+ tool=k;active='';files=[];selected=0;prefs=studioDefaults(k);
  if(stash[k])({files,selected,prefs,active}=stash[k]);
  $('#main').scrollTop=0;
  $('#screen').innerHTML=`<header class="tooltop">${icoBtn('back','back','返回工具箱')}<h1>${deck[k][0]}</h1><button class="ghost end" data-view="jobs">${icon('jobs',17)}任务记录</button></header>
@@ -125,11 +267,11 @@ function renderAssets(){
  discardEditor();
  const el=$('#assets');if(!el)return;
  $('#total').textContent=files.length?` · ${files.length}`:'';
- $('#addbar').innerHTML=files.length?button('clear','清空','','muted text')+button('choose',single()?'更换':'添加','plus','text'):'';
+ $('#addbar').innerHTML=files.length?button('clear','清空','','muted text')+((tool==='wallpaper'&&files.length===4)?'':button('choose',single()?'更换':'添加','plus','text')):'';
  if(loading){el.innerHTML=`<div class="empty import"><b><span class="spin"></span> 正在读取文件</b><div id="upload">请稍候…</div></div>`;return}
  if(!files.length){
  const examples={image:'JPG、PNG、WebP、HEIC、AVIF 等',video:'MP4、MOV、MKV、AVI、WebM 等',audio:'MP3、M4A、WAV、FLAC、AAC 等'};
- el.innerHTML=`<button class="drop" data-do="choose"><span class="upmark">${icon('add',30)}</span><b>选择或拖入${words[type()]}${tool==='stitch'?'（至少 2 张）':''}</b>
+ el.innerHTML=`<button class="drop" data-do="choose"><span class="upmark">${icon('add',30)}</span><b>选择或拖入${words[type()]}${tool==='stitch'?'（至少 2 张）':tool==='wallpaper'?'（1 至 4 张）':''}</b>
  <span>${examples[type()]}</span><span class="primary">${icon('plus',18)} 选择文件</span></button>
  <div class="hint center">${icon('privacy',16)}${cfg.remote?'文件会传到已连接的电脑进行处理':'全程本地处理，原文件不会被覆盖'}</div>`;
  return
@@ -143,18 +285,21 @@ function renderAssets(){
  const vertical=prefs.direction==='v';
  visual=`<div class="strip ${vertical?'vertical':''}" style="gap:${Math.min(25,prefs.gap*.2)}px;background:${prefs.bg}">${files.map(x=>`<img src="${thumb(x)}" alt="">`).join('')}</div>`
  }
- const stage=repairing()?'<div id="repair-editor"></div>':`<div class="preview ${f.kind} ${tool==='stitch'?'collage':''}">${visual}</div>`;
+ const stage=designing()?studioStage():repairing()?'<div id="repair-editor"></div>':`<div class="preview ${f.kind} ${tool==='stitch'?'collage':''}">${visual}</div>`;
  el.innerHTML=`${stage}
  <div id="mediahint" class="hint" hidden></div>
  ${limited()?rangePanel(f):''}
  <div class="filelist">${files.map((item,i)=>`<div class="file ${selected===i&&files.length>1?'current':''}"><button data-sel="${i}" class="filetitle">
- ${tool==='stitch'?`<span class="index">${i+1}</span>`:icon(item.kind,20)}
+ ${collage()?`<span class="index">${i+1}</span>`:icon(item.kind,20)}
  <span><strong title="${esc(item.name)}">${esc(item.name)}</strong><small>${esc(facts(item))}</small></span></button>
- ${tool==='stitch'?icoBtn('up','up','上移',`data-i="${i}" ${i===0?'disabled':''}`)+icoBtn('down','down','下移',`data-i="${i}" ${i===files.length-1?'disabled':''}`):''}
+ ${collage()?icoBtn('up','up','上移',`data-i="${i}" ${i===0?'disabled':''}`)+icoBtn('down','down','下移',`data-i="${i}" ${i===files.length-1?'disabled':''}`):''}
  ${icoBtn('remove','close','移除',`data-i="${i}"`)}</div>`).join('')}</div>`;
+ if(designing()){studioAttach(thumb);return}
  if(repairing()){
   editor=createRepairEditor({root:$('#repair-editor'),file:f,src,thumb:thumb(f),options:prefs,local,notify,changed:renderTask,
-   samplePhoto:rect=>api('photo-white/'+f.id,rect)});
+   samplePhoto:rect=>api('photo-white/'+f.id,rect),
+   predict:cfg.aiRepair&&!local?(opts,signal)=>aiPreview(f.id,opts,signal):null,
+   stopPrediction:ticket=>api('stop-preview/'+f.id,{ticket}).catch(()=>{})});
   editor.attach($('#repair-settings'));
   return
  }
@@ -259,13 +404,16 @@ function renderFields(){
   if(['jpg','bmp'].includes(p.format))html+=tabs('bg','透明区域填充',[['#ffffff','白色'],['#101828','深色']]);
   if(files.some(f=>f.frames>1)||local&&files.some(f=>['tiff','tif','webp','avif','png','heic','heif'].includes(f.ext)))html+=notice('如有动图或多页图片，只处理第一帧。');
   break;
+ case 'wallpaper':case 'watermark':html=studioFields();break;
  case 'repairImage':case 'repairVideo':
-  html='<div id="repair-settings"></div>';
+  html=cfg.aiRepair&&!local?'<div class="rx-ai">'+toggle('aiRepair','AI 自然修补')+
+   '<small>'+(tool==='repairVideo'?'先暂停看单帧，导出会参考相邻帧。建议先试短片。':'本机补画复杂纹理。白色水印可先「提取白字」，保留字缝细节。')+'</small></div>':'';
+  html+='<div id="repair-settings"></div>';
   if(tool==='repairImage'){
    html+=select('format','输出格式',[['png','PNG · 保留透明背景'],['jpg','JPG · 透明区域填白'],['webp','WebP']]);
    if(files.some(f=>f.frames>1||local&&['tiff','tif','webp','avif','png','heic','heif'].includes(f.ext)))html+='<p class="fine">动图或多页图片只处理第一帧。</p>'
   }else html+=toggle('sound','保留原声')+'<p class="fine">导出完整 MP4 视频，选区按画面位置固定。</p>';
-  html+=notice('适合背景简单的小水印。遮挡的内容会用周围像素补齐，复杂纹理可能留痕。请仅处理自有或已获授权的素材。');
+  html+=notice(cfg.aiRepair?'AI 根据周围画面推测遮挡内容，可能出现偏差。请仅处理自有或已获授权的素材。':'适合背景简单的小水印。遮挡的内容会用周围像素补齐，复杂纹理可能留痕。请仅处理自有或已获授权的素材。');
   break;
  case 'privacy':
   if(files.length){
@@ -328,7 +476,7 @@ function summary(j,full=false){
 function renderTask(){
  const el=$('#task');if(!el||!tool)return;
  const j=jobs[active];
- el.innerHTML=(j?summary(j):'')+(busy(j)?'':button('run',deck[tool][5]+(files.length>1&&tool!=='stitch'?`（${files.length} 项）`:''),'go','primary execute',!files.length||loading||locked||repairing()&&(!prefs.regions?.length||prefs.regions.some(z=>z.white&&!z.ink))||tool==='stitch'&&files.length<2?'disabled':''))
+ el.innerHTML=(j?summary(j):'')+(busy(j)?'':button('run',deck[tool][5]+(files.length>1&&!collage()?`（${files.length} 项）`:''),'go','primary execute',!files.length||loading||locked||!studioReady()||repairing()&&(!prefs.regions?.length||prefs.regions.some(z=>z.white&&!z.ink))||tool==='stitch'&&files.length<2?'disabled':''))
 }
 function historyView(){
  $('#screen').innerHTML=top('任务记录',local?button('clearResults','清理已结束任务','','ghost end'):'<span class="subtitle">仅保留本次运行记录</span>')+'<div id="history"></div>';
@@ -354,6 +502,7 @@ async function refresh(){
 }
 async function submit(){
  if(!files.length||locked||loading||busy(jobs[active]))return;
+ if(designing())YXStudio.validate(tool,files.length,prefs);
  if(repairing()){if(!editor)throw Error('请先选择文件');editor.validate()}
  for(const e of $$('#fields input[type=number]'))if(!e.reportValidity())return;
  locked=true;renderTask();
@@ -393,14 +542,18 @@ async function upload(list){
 }
 async function ingest(list,native=false){
  if(!tool||loading)return;
+ if(tool==='wallpaper'&&files.length>=4){notify('最多 4 张照片，请先移除一张');return}
+ if(!native&&tool==='wallpaper'&&list.length>4-files.length){
+  list=list.slice(0,4-files.length);notify('拍立得壁纸最多 4 张，已按选择顺序取前几张')
+ }
  if(!native&&(!list.length||list.length>100)){if(list.length)notify('每批最多 100 个文件',true);return}
  loading=true;renderAssets();renderTask();
  try{
  const data=native?await bridge().pick(type()):await upload(list);
  const good=[],errors=data.errors;
  for(const f of data.files){
-  if(f.kind!==type()||(single()&&good.length>0)||(!single()&&files.length+good.length>=100)){
-   errors.push(f.name+' · '+(f.kind!==type()?'类型不匹配':single()?'此工具每次选择一个文件':'一次最多 100 个文件'));
+  if(f.kind!==type()||(single()&&good.length>0)||(!single()&&files.length+good.length>=(tool==='wallpaper'?4:100))){
+   errors.push(f.name+' · '+(f.kind!==type()?'类型不匹配':single()?'此工具每次选择一个文件':tool==='wallpaper'?'壁纸最多 4 张':'一次最多 100 个文件'));
    api('remove/'+f.id,{}).catch(()=>{});continue
   }
   good.push(f)
@@ -492,10 +645,12 @@ function detail(j){
 const liveHelp='<h3>怎样导入 iPhone 实况照片？</h3><p>如果下载的是 ZIP，请先解压。保留同名 JPG 和 MOV。请勿分别保存到相册，也不要清除实况封面的 EXIF。</p><p>Windows 上使用支持「导入实况照片」的工具，一次选择同一组文件。若已使用爱思助手，可在「照片 → 相机胶卷 → 导入实况照片」中添加这一对文件。</p><p>也可以在 Mac 的「照片」中同时导入两份文件，确认实况标志后再用 iCloud 照片同步。</p><p>预览用于核对画面。实际识别取决于系统和导入方式，不能保证可用作动态锁屏壁纸。</p>';
 function help(){
  modal('使用帮助',`<h3>选择工具，添加文件，调整参数</h3><p>${cfg.remote?'文件经局域网发送到电脑处理，请在断开前下载结果。':'所有工具在本机运行。输出另存为新文件，遇到同名文件自动编号。可在任务记录中查看本次处理进度。'}</p>
- <p>实况、GIF、音频裁剪和去水印每次选择一个文件。其他工具一次最多选择 100 个文件。浏览器可能无法预览某些编码，但仍可以尝试导出。</p>${liveHelp}
+ <p>实况、GIF、音频裁剪、加水印和去水印每次选择一个文件。拍立得壁纸可以添加 1 至 4 张图片，其他工具一次最多选择 100 个文件。浏览器可能无法预览某些编码，但仍可以尝试导出。</p>${liveHelp}
  <h3>压缩和清理隐私</h3><p>数字越小的目标体积通常会损失更多细节，视频目标值为估算值。清理 EXIF 不会移除画面和文件名里的个人信息。</p>
  <h3>局部去水印</h3><p>请仅处理有权编辑的素材。图片可以框选、用画笔涂抹，或在框选后点「提取白字」保留字间细节。点击「前后对比」查看局部效果。视频中途换位置时，停在新位置出现的第一帧，点「从当前帧换位置」，再拖动新框。固定白字可在分段后逐框点击「提取白字」。绿色表示字迹附近的修补范围，百分比表示选框中的面积占比。改动选框或时间后需要重新提取，也可改用整框。不会自动追踪移动水印。预览按缩小画面估算，请保存后检查成品。</p>
- <h3>映匣 1.2</h3><p>${local?'此版本全部在设备上处理。请及时保存结果，离开或刷新后任务会被清空。图片支持读取 HEIC，输出 JPG、PNG、WebP、BMP、TIFF、GIF。采用 FFmpeg.wasm、libheif 和 fflate。':'基于 FFmpeg、Pillow 和 WebView2 构建。使用手机连接时，请仅在可信的私人 Wi-Fi 下分享本次访问码。'}</p>`)
+ <h3>拍立得壁纸与图片加水印</h3><p>点选相纸，拖动照片或打开「裁切与缩放」调整取景。锁屏时间和手机边框只供预览。加水印时输入文字，切换「透明度与字号」调整深浅。两种工具均另存 PNG。</p>
+ ${cfg.aiRepair?'<h3>AI 自然修补</h3><p>使用本机 LaMa 模型，首次预览需要加载。视频请先试短片，运动和细纹理可能产生重影或闪烁。可关闭 AI 切换到快速模式。</p>':''}
+ <h3>映匣 1.3</h3><p>${local?'此版本全部在设备上处理。请及时保存结果，离开或刷新后任务会被清空。图片支持读取 HEIC，输出 JPG、PNG、WebP、BMP、TIFF、GIF。采用 FFmpeg.wasm、libheif 和 fflate。':'基于 FFmpeg、Pillow 和 WebView2 构建。使用手机连接时，请仅在可信的私人 Wi-Fi 下分享本次访问码。'}</p>`)
 }
 async function mobile(op='state'){
  const s=await bridge().mobile(op,$('#addr')?.value||'');
@@ -515,17 +670,28 @@ async function action(b){
  const d=b.dataset,k=d.keybtn,i=+d.i;
  if(d.view)return goView(d.view);
  if(d.tool)return openTool(d.tool);
- if(d.sel!==undefined){selected=+d.sel;return renderAssets()}
+ if(d.sel!==undefined){selected=+d.sel;if(designing())renderFields();return renderAssets()}
  if(k){
  prefs[k]=typeof prefs[k]==='number'?+d.val:d.val;
- renderFields();if(tool==='stitch')renderAssets();transformPreview();return
+ renderFields();if(designing()){studioUpdate();renderTask();return}if(tool==='stitch')renderAssets();transformPreview();return
  }
  switch(d.do){
+ case 'lockproof':prefs.lock=!prefs.lock;studioUpdate();break;
+ case 'resetcrop':Object.assign(prefs.crops[selected],YXStudio.crop());syncCrop();studioUpdate();break;
+ case 'compare-mark':{
+  if(b.textContent==='查看原图'){
+   const rev=++stageRequest,im=await proofImages[0];
+   if(rev===stageRequest&&b.isConnected){
+    const c=$('.st-mount canvas'),ctx=c.getContext('2d');
+    ctx.clearRect(0,0,c.width,c.height);ctx.drawImage(im,0,0,c.width,c.height);b.textContent='查看水印'
+   }
+  }else{b.textContent='查看原图';studioUpdate()}break
+ }
  case 'back':return goView(view);
  case 'menu':$('#rail').classList.add('open');$('#shade').hidden=false;break;
  case 'resetSearch':return goView('grid');
  case 'choose':return choose();
- case 'reset':prefs={...options[tool]};renderAssets();renderFields();renderTask();break;
+ case 'reset':prefs=studioDefaults(tool);renderAssets();renderFields();renderTask();break;
  case 'clear':if(!loading){release();delete prefs.start;delete prefs.regions;renderAssets();renderFields();renderTask()}break;
  case 'remove':{
   const old=files.splice(i,1)[0];if(old)api('remove/'+old.id,{}).catch(()=>{});
@@ -533,7 +699,7 @@ async function action(b){
   renderAssets();renderFields();renderTask();break}
  case 'up':case 'down':{
   const j=i+(d.do==='up'?-1:1);
-  if(j>=0&&j<files.length){[files[i],files[j]]=[files[j],files[i]];selected=j;renderAssets()}break}
+  if(j>=0&&j<files.length){[files[i],files[j]]=[files[j],files[i]];selected=j;active='';renderAssets();if(designing())renderFields()}break}
  case 'run':return submit();
  case 'cancel':await api('cancel/'+d.id,{});return refresh();
  case 'folder':case 'show':if(!(await bridge().show(d.id||'')))notify('文件夹已移动或删除',true);break;
@@ -580,15 +746,19 @@ $('#choose').onchange=e=>{
  const sources=Array.from(e.target.files);e.target.value='';
  ingest(sources).catch(e=>notify(e.message,true))
 };
+document.addEventListener('toggle',e=>{if(tool==='wallpaper'&&e.target.matches?.('.st-crop')&&e.target.isConnected)prefs.adjust=e.target.open},true);
 document.addEventListener('input',e=>{
  const x=e.target,k=x.dataset.key;
  if(x.dataset.seek)return adjustTime(x.dataset.seek,+x.value);
+ if(x.dataset.crop&&designing())return studioInput(x);
  if(!k)return;
  prefs[k]=x.type==='checkbox'?x.checked:typeof prefs[k]==='number'?+x.value:x.value;
  if(k==='format'&&prefs.format==='jpg'&&prefs.bg==='transparent')prefs.bg='#ffffff';
  if(x.type==='range')$('#out-'+k).textContent=prefs[k]+x.dataset.unit;
+ if(designing())return studioInput(x);
  if(k==='target'&&tool==='videozip')$('[data-key="crf"]').disabled=!!prefs.target;
  if(k==='format')renderFields();
+ if(k==='aiRepair')editor?.changeAI();
  if(k==='speed'||k==='sound')transformPreview();
  if(tool==='stitch')renderAssets()
 });
@@ -622,6 +792,10 @@ if(local){
 async function init(){
  try{
  cfg=await api('info');
+ if(cfg.aiRepair&&!local)for(const name of ['repairImage','repairVideo']){
+  deck[name][1]=name==='repairImage'?'AI 自然修补、画笔与白字提取':'AI 自然修补、白字与分段换位';
+  deck[name][4]+=' ai AI 自然修补 智能消除'
+ }
  home();refresh();
  window.addEventListener('pywebviewready',()=>{rail();renderPath();renderTask()})
  }catch(e){$('#screen').innerHTML='<div class="empty">连接失败，请重新打开映匣。</div>'}

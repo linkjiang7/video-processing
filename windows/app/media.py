@@ -6,6 +6,7 @@ from PIL import Image, ImageOps, ImageColor, ImageSequence, UnidentifiedImageErr
 import pillow_heif
 import livephoto
 import repair
+import studio
 
 pillow_heif.register_heif_opener(thumbnails=False)
 ROOT = Path(sys.executable).parent if getattr(sys,'frozen',False) else Path(__file__).resolve().parent.parent
@@ -18,9 +19,10 @@ IMGS = set(STILLS)|{'jpeg','jpe','jfif','tif','heif','ico'}
 VIDEOS = set('mp4 mov m4v webm mkv avi mts m2ts ts flv 3gp mpg mpeg wmv vob'.split())
 AUDIO = set('mp3 aac m4a oga ogg opus wav aif aiff amr mka flac wma caf ac3 ape alac weba'.split())
 TOOLS = dict(live='视频转实况', convert='图片格式转换', shrink='图片压缩', privacy='清除 EXIF', stitch='长图拼接',
+             wallpaper='拍立得壁纸', watermark='图片加水印',
              reverse='视频倒放', gif='视频转 GIF', extract='视频提取音频', rotate='镜像与旋转', speed='视频变速',
              videozip='视频压缩', repairImage='图片去水印', repairVideo='视频去水印', audio='音频格式转换', trim='音频裁剪')
-TYPES = {k:('image' if k in ['convert','shrink','privacy','stitch','repairImage'] else 'audio' if k in ['audio','trim'] else 'video') for k in TOOLS}
+TYPES = {k:('image' if k in ['convert','shrink','privacy','stitch','wallpaper','watermark','repairImage'] else 'audio' if k in ['audio','trim'] else 'video') for k in TOOLS}
 AENC = {'mp3':'libmp3lame','m4a':'aac','aac':'aac','wav':'pcm_s16le','flac':'flac','ogg':'libvorbis','opus':'libopus'}
 
 class Cancelled(Exception): pass
@@ -223,10 +225,22 @@ def process_image(kind,items,out,o,run):
                 raise ValueError('元数据未清理干净，未导出')
         return
     if kind=='stitch': return stitch(items,out,o,run)
+    if kind in ('watermark','wallpaper'):
+        if kind=='wallpaper':
+            pixels=studio.wallpaper(items,o,run,open_pixels)
+        else:
+            pixels=studio.watermark(open_pixels(path),o,run)
+        run.tick(.88,'保存高清 PNG')
+        pixels.save(out,'PNG',compress_level=5)
+        return
     run.tick(.1,'读取图片')
     im = open_pixels(path)
     if kind=='repairImage':
-        repair.image(im,o,run)
+        if o.get('aiRepair') is True:
+            import natural
+            natural.photo(im,o,run)
+        else:
+            repair.image(im,o,run)
         run.tick(.9,'保存修补图片')
         return encode_img(im,out,out.suffix[1:],97)
     edge=int(number(o,'edge',0,0,24000))
@@ -432,6 +446,9 @@ def video_file(kind,path,info,out,o,run):
     pre=[];post=[];af=[]
     edge=0;crf=18
     if kind=='repairVideo':
+        if o.get('aiRepair') is True:
+            import natural
+            return natural.video(path,info,out,o,run)
         w,h=info['width'],info['height']
         # Pad odd input sizes to even for H.264. 4:4:4 preserves one-pixel selections.
         initial=vf(info,pre=['format=yuv444p'] if not info.get('hdr') else [])[1]
@@ -480,6 +497,7 @@ def video_file(kind,path,info,out,o,run):
                {'rotate':'调整画面方向','speed':'调整播放速度','videozip':'压缩视频'}[kind])
 
 def extension(kind,o,info):
+    if kind in ('watermark','wallpaper'): return 'png'
     if kind=='repairImage': return option(o,'format','png',['png','jpg','webp'])
     if kind=='convert': return option(o,'format','jpg',STILLS)
     if kind=='stitch': return option(o,'format','png',['png','jpg','webp'])
@@ -498,6 +516,7 @@ def clean_name(name):
 
 def process(kind,items,o,dest,run):
     if kind not in TOOLS or not items: raise ValueError('请先添加文件')
+    if kind=='watermark' and len(items)!=1: raise ValueError('加水印一次处理 1 张图片')
     if kind=='stitch' and len(items)<2: raise ValueError('拼接至少需要 2 张图片')
     if kind in ('repairImage','repairVideo') and len(items)!=1: raise ValueError('去水印每次处理一个文件')
     if any(i['kind']!=TYPES[kind] for _,i in items): raise ValueError('文件类型与所选工具不符')

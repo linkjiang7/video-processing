@@ -9,13 +9,13 @@ import zipfile
 
 from PyInstaller.archive.readers import CArchiveReader
 
-from build import ROOT, FF_FILES, require_hash
+from build import ROOT, FF_FILES, MODEL_SHA, require_hash
 
 
 def verify_bundle(app):
     exe = CArchiveReader(str(app / "映匣.exe"))
     pyz = exe.open_embedded_archive("PYZ.pyz")
-    for name in ("main", "media", "service", "livephoto", "repair"):
+    for name in ("main", "media", "service", "livephoto", "repair", "studio", "natural"):
         code = marshal.loads(exe.extract(name)) if name == "main" else pyz.extract(name)
         source = (ROOT / "app" / (name + ".py")).read_bytes()
         compiled = compile(source, code.co_filename, "exec", dont_inherit=True, optimize=0)
@@ -28,13 +28,15 @@ def verify_bundle(app):
                 raise ValueError(f"界面文件不匹配 {file.name}")
     for name, expected in FF_FILES.items():
         require_hash(app / "bin" / name, expected)
+    require_hash(app / "models/LaMa.onnx", MODEL_SHA)
     if any((app / "导出").iterdir()):
         raise ValueError("发布时导出目录必须为空")
     with zipfile.ZipFile(app / "第三方许可.zip") as notices:
-        if notices.testzip() or "Python/LICENSE.txt" not in notices.namelist():
+        required = {"Python/LICENSE.txt", "LaMa-LICENSE.txt", "onnxruntime/LICENSE", "onnxruntime/ThirdPartyNotices.txt"}
+        if notices.testzip() or not required.issubset(notices.namelist()):
             raise ValueError("第三方许可不完整")
     html = (app / "使用说明.html").read_text(encoding="utf8")
-    if html.count("<dt>") != 15 or "{{" in html:
+    if html.count("<dt>") != 17 or "{{" in html:
         raise ValueError("说明页不完整")
     print("应用代码、界面、依赖、许可和说明页检查通过")
 
@@ -68,6 +70,9 @@ def verify(path):
         z.extractall(temp)
         app = Path(temp) / "映匣"
         verify_bundle(app)
+        # Only run the new binary after its source, model and bundled UI pass.
+        subprocess.run([str(app / "映匣.exe"), "--check-studio"], cwd=app, check=True, timeout=180)
+        print("成品实跑通过 · AI 推理、四图壁纸、中文水印")
         convert_sample(app)
         print("压缩包验收通过", len(seen), "项")
 

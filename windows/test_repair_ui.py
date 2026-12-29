@@ -68,7 +68,7 @@ def run(pw,url,folder,offline,touch):
     try:
         p.goto(url)
         p.wait_for_selector('[data-tool=repairImage]')
-        assert p.locator('[data-tool]').count()==15
+        assert p.locator('[data-tool]').count()==17
         shot('home')
         p.fill('#search','去水印');assert p.locator('[data-tool]').count()==2
         click('[data-tool=repairImage]');add('stamp.png')

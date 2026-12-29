@@ -15,6 +15,8 @@ from importlib import metadata
 ROOT = Path(__file__).resolve().parent
 BIN = ROOT / "bin"
 ARCHIVE = "YingXia-Windows-x64.zip"
+MODEL = ROOT / "models/LaMa.onnx"
+MODEL_SHA = "2586a9ec1f6851223b9e2c88ed2252d44ed4cbc7351f83929ae94cb4f54f39b8"
 FF_URL = ("https://github.com/GyanD/codexffmpeg/releases/download/9.1/"
           "ffmpeg-9.1-essentials_build.zip")
 FF_ZIP = "b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd"
@@ -84,6 +86,9 @@ def notices(target):
             if dist.version != version:
                 raise ValueError(f"依赖版本与 requirements.txt 不一致：{name}")
             for file in sorted(dist.files or []):
+                if file.as_posix() in ("onnxruntime/LICENSE", "onnxruntime/ThirdPartyNotices.txt"):
+                    archive_file(z, file.as_posix(), dist.locate_file(file).read_bytes())
+                    continue
                 if (".dist-info/" not in file.as_posix() or ".." in file.parts or file.is_absolute()
                         or not any(part.lower().startswith(("license", "copying", "notice"))
                                    for part in file.parts[1:])):
@@ -128,6 +133,9 @@ def package(app, dest):
     (app / "bin").mkdir()
     for file in FF_FILES:
         shutil.copyfile(BIN / file, app / "bin" / file)
+    (app / "models").mkdir()
+    shutil.copyfile(MODEL, app / "models/LaMa.onnx")
+    require_hash(app / "models/LaMa.onnx", MODEL_SHA)
     (app / "导出").mkdir()
     shutil.copyfile(ROOT / "THIRD_PARTY.md", app / "第三方组件.md")
     notices(app)
@@ -153,16 +161,22 @@ def main():
     source.add_argument("--ffmpeg-zip", type=Path, help="使用本地 Gyan 9.1 essentials ZIP")
     source.add_argument("--download-ffmpeg", action="store_true", help="从 GitHub 下载固定版本")
     parser.add_argument("--prepare-only", action="store_true", help="仅准备并检查 bin 目录")
+    parser.add_argument("--output", type=Path, help="在指定目录下创建全新构建子目录")
     args = parser.parse_args()
     if sys.platform != "win32" or sys.maxsize <= 2 ** 32 or sys.version_info[:2] != (3, 13):
         parser.error("请在 Windows 中使用 x64 Python 3.13")
     prepare(args.ffmpeg_zip, args.download_ffmpeg)
     if args.prepare_only:
         return
-    dest = Path(tempfile.mkdtemp(prefix="dist-", dir=ROOT))
+    if not MODEL.exists():
+        raise SystemExit("请先运行 python ../scripts/prepare-repair.py windows")
+    require_hash(MODEL, MODEL_SHA)
+    folder = args.output.resolve() if args.output else ROOT
+    folder.mkdir(exist_ok=True, parents=True)
+    dest = Path(tempfile.mkdtemp(prefix="dist-", dir=folder))
     print("构建目录", dest, flush=True)
     subprocess.run([sys.executable, "-X", "utf8", "-m", "PyInstaller", "--clean",
-                    "--distpath", dest, ROOT / "映匣.spec"], cwd=ROOT, check=True)
+                    "--distpath", dest, "--workpath", dest / "build", ROOT / "映匣.spec"], cwd=ROOT, check=True)
     package(dest / "映匣", dest)
 
 

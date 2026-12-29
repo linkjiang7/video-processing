@@ -1,8 +1,8 @@
 # -*- mode: python ; coding: utf-8 -*-
-from PyInstaller.utils.hooks import collect_all
+from PyInstaller.utils.hooks import collect_all, collect_dynamic_libs
 
 datas = [('app/web', 'web')]
-binaries = []
+binaries = collect_dynamic_libs('onnxruntime')
 hiddenimports = ['_pillow_heif']
 tmp_ret = collect_all('pillow_heif')
 datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
@@ -21,7 +21,7 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=['tkinter', 'playwright', 'numpy'],
+    excludes=['tkinter', 'playwright', 'onnx', 'onnxscript', 'torch', 'pytest'],
     noarchive=False,
     optimize=0,
 )

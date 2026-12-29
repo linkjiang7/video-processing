@@ -1,7 +1,7 @@
 /* One editor for WebView2, Android WebView, and standalone offline HTML.
    The CSS preview may be letterboxed or zoomed. Store only normalized geometry. */
 'use strict';
-window.createRepairEditor=({root,file,src,thumb,options,local,notify,changed,samplePhoto})=>{
+window.createRepairEditor=({root,file,src,thumb,options,local,notify,changed,samplePhoto,predict,stopPrediction})=>{
  const video=file.kind==='video',limit=video?12:48,W=file.width,H=file.height;
  const duration=video?file.duration:0,dt=video?1/(file.fps||30):0;
  const cap=(x,lo=0,hi=1)=>Math.max(lo,Math.min(hi,x));
@@ -52,19 +52,72 @@ window.createRepairEditor=({root,file,src,thumb,options,local,notify,changed,sam
   hint.textContent=(view==='compare'?'拖动分界线对比。':view==='result'?'点击「编辑选区」继续调整。':
    pan?'拖动画布查看细节，点框选或画笔继续编辑。':tool==='brush'?'涂过水印的每一笔都会参与修补，可撤销。':
    items.length?'拖动选区移动，拖角缩放。空白处可继续框选。':'拖动框住水印，边缘多留一点背景。')+
-   (view!=='edit'?'按预览尺寸估算，以导出结果为准。':'')+
+   (view!=='edit'?(options.aiRepair?(video?'AI 单帧预览。播放键可切回原片。':'本机 AI 修补预览。'):'按预览尺寸估算，以导出结果为准。'):'')+
    (fallback?' 当前格式按帧预览，可拖动进度条。':'')
  };
  const signal=msg=>{
   if(lastError!==msg){lastError=msg;notify(msg,true)}
  };
+ let aiTicket=null,aiTimer,aiResult=null,aiKey='',aiFailure='';
+ function clearAI(forget=false){
+  clearTimeout(aiTimer);
+  if(aiTicket){
+   aiTicket.controller.abort();
+   if(aiTicket.sent)stopPrediction(aiTicket.id);
+   aiTicket=null
+  }
+  const wait=el('.rx-wait');
+  if(wait?.classList.contains('rx-ai-wait')){
+   wait.classList.remove('rx-ai-wait');wait.hidden=true
+  }
+  if(forget){aiResult?.close();aiResult=null;aiKey='';aiFailure=''}
+ }
+ function showAI(){
+  const key=JSON.stringify([video?time:0,items]);
+  if(aiKey===key&&aiResult){
+   clearAI();
+   ctx.clearRect(0,0,w,h);ctx.drawImage(aiResult,0,0,w,h);
+   return true
+  }
+  const wait=el('.rx-wait');
+  if(aiTicket?.key!==key&&aiFailure!==key)clearAI(true);
+  wait.classList.add('rx-ai-wait');wait.hidden=false;
+  if(aiFailure===key){wait.textContent='AI 预览失败，请返回编辑后重试';return false}
+  wait.textContent='正在本机进行 AI 修补…';
+  if(aiTicket?.key===key)return false;
+  const job=aiTicket={key,controller:new AbortController(),id:crypto.randomUUID(),sent:false};
+  const opts={aiRepair:true,time,regions:copy(items),ticket:job.id};
+  aiTimer=setTimeout(async()=>{
+   if(destroyed||job!==aiTicket)return;
+   try{
+    job.sent=true;
+    const output=await predict(opts,job.controller.signal);
+    if(destroyed||job!==aiTicket){output.close();return}
+    aiResult=output;aiKey=key;aiTicket=null;lastError='';repaint()
+   }catch(e){
+    if(destroyed||job!==aiTicket)return;
+    aiFailure=key;aiTicket=null;
+    wait.textContent='AI 预览失败，请返回编辑后重试';
+    signal(e.message||'AI 预览失败')
+   }
+  },210);
+  return false
+ }
  function repaint(){
   if(destroyed||!ready)return;
   ctx.clearRect(0,0,w,h);ctx.drawImage(raw,0,0);
   const sc=w/(canvas.getBoundingClientRect().width||w);
   const visible=items.filter(active);
+  if(view==='edit'||!options.aiRepair||!visible.length){clearAI();aiFailure=''}
   if(view!=='edit'){
-   if(visible.length)try{validateInk();YXRepair.apply(ctx,visible);lastError=''}catch(e){signal(e.message)}
+   if(visible.length)try{
+    validateInk();
+    if(options.aiRepair){
+     if(!predict)throw Error('此版本未安装 AI 模型');
+     if(!showAI())return
+    }else YXRepair.apply(ctx,visible);
+    lastError=''
+   }catch(e){clearAI();signal(e.message);return}
    if(view==='compare'){
     const at=Math.round(w*split);
     ctx.clearRect(0,0,at,h);
@@ -399,6 +452,7 @@ window.createRepairEditor=({root,file,src,thumb,options,local,notify,changed,sam
   if(k!=='white')warning='';
   if(k==='play'){
    if(!m.paused){pause();return}
+   if(options.aiRepair&&view!=='edit'){view='edit';setTool();repaint();notify('播放时显示原片，暂停后可查看 AI 修补效果')}
    if(m.ended||time>=duration-.0001)seek(0);
    m.play().catch(()=>{if(!destroyed&&!fallback)notify('无法播放，请拖动时间轴逐帧查看',true)});
    return
@@ -408,6 +462,7 @@ window.createRepairEditor=({root,file,src,thumb,options,local,notify,changed,sam
    seek(cap((i+step)*dt,0,Math.max(0,duration-dt)));return
   }
   if(['edit','compare','result'].includes(k)){
+   if(k!=='edit'&&options.aiRepair)pause();
    view=k;pan=false;setTool();repaint();return
   }
   if(k==='zoom'){
@@ -573,6 +628,7 @@ window.createRepairEditor=({root,file,src,thumb,options,local,notify,changed,sam
  setTool();update();
  return {
   attach(target){settings=target;panel()},
+  changeAI(){clearAI(true);if(options.aiRepair)pause();setTool();repaint()},
   sound(on){if(video)m.muted=!on},
   pause,
   validate(){
@@ -580,13 +636,14 @@ window.createRepairEditor=({root,file,src,thumb,options,local,notify,changed,sam
    if(scan)throw Error('正在提取白字，请稍候');
    validateInk();
    if(!items.length)throw Error('请先选择要修补的位置');
-   if(video)YXRepair.videoGraph(items,W,H,duration,'null');
+   if(video&&!options.aiRepair)YXRepair.videoGraph(items,W,H,duration,'null');
+   if(aiTicket){clearAI();view='edit';setTool();repaint()}
    for(const z of items)YXRepair.bounds(z,W,H);
    pause()
   },
   destroy(){
    if(destroyed)return;
-   destroyed=true;stopScan();clearTimeout(frameTimer);request++;observer.disconnect();
+   destroyed=true;clearAI(true);stopScan();clearTimeout(frameTimer);request++;observer.disconnect();
    if(video){pause();m.onplaying=m.onended=m.onloadeddata=m.onseeked=m.onerror=null;m.removeAttribute('src');m.load()}
    else{m.onload=m.onerror=null}
    if(poster)poster.onload=null;
