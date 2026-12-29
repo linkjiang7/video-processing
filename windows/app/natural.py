@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 
 from PIL import Image, ImageFilter
 import numpy as np
@@ -191,6 +192,18 @@ class Patch:
         self.bounds = bounds
         self.write = mask.crop(bounds)
         self.edges = EdgeGuide(mask, bounds)
+        # Sample a small ring of real, unselected pixels (also inside gaps).
+        # On a completely flat background the model can copy a similar bright
+        # logo from another corner. Bound such outliers to the observed gamut.
+        x0,y0,x1,y1 = bounds
+        self.guard = max(0,x0-7),max(0,y0-7),min(mask.width,x1+7),min(mask.height,y1+7)
+        self.context = None
+        if max(x1-x0,y1-y0) <= 1600:
+            adjacent = np.asarray(mask.crop(self.guard)) == 0
+            step = max(1, max(adjacent.shape)//90)
+            v, u = np.where(adjacent[::step, ::step])
+            if len(v) >= 32:
+                self.context = v*step, u*step
         w, h = mask.size
         l, t, r, b = bounds
         length = max(r-l, b-t)
@@ -234,6 +247,22 @@ class Patch:
             ok = ~self.holes[v, u]
             self.probes = v[ok], u[ok]
             self.range = int(xx.min()), int(yy.min()), int(xx.max()), int(yy.max())
+
+    def constrain(self, image, estimate):
+        if self.context is None:
+            return estimate
+        pixels = np.asarray(image.crop(self.guard))[self.context]
+        if pixels.shape[1] == 4:
+            # Semi-transparent source colors are real context too. Excluding
+            # them could leave only an opaque foreground stripe in the sample.
+            pixels = pixels[pixels[:,3] > 0, :3]
+            if len(pixels) < 32:
+                return estimate
+        low, high = pixels.min(axis=0).astype('i2'), pixels.max(axis=0).astype('i2')
+        if (high-low).max() > 12:
+            return estimate
+        lo, hi = np.maximum(low-2,0).astype('u1'), np.minimum(high+2,255).astype('u1')
+        return Image.fromarray(np.clip(np.asarray(estimate),lo,hi))
 
     def motion(self, image):
         """Compare the clean ring and glyph gaps to the last inference frame."""
@@ -318,6 +347,7 @@ class Patch:
         region = tuple(min(float(self.scale[i%2]), value*factors[i%2]) for i, value in enumerate(self.roi))
         predicted = tile.resize(self.write.size, Image.Resampling.BILINEAR, box=region)
         predicted = self.edges.refine(image, predicted, propagated)
+        predicted = self.constrain(image, predicted)
         if image.mode == 'RGBA':
             alpha = image.crop(self.bounds).getchannel('A')
             predicted.paste((0, 0, 0), mask=alpha.point(lambda a: 0 if a else 255))
@@ -478,6 +508,7 @@ def video(path, info, out, options, run):
                *media.vcodec(17), *media.FAST, out]
     clock = 0
     pipe = _Pipeline()
+    finished = False
     run.tick(.01, '读取视频 · 正在准备 AI')
     with tempfile.TemporaryFile() as log:
         run.proc = pipe
@@ -510,13 +541,27 @@ def video(path, info, out, options, run):
             # A damaged input must not silently produce a truncated "success".
             if abs(float(clock/rate)-duration) > max(.12, 1.6/float(rate)):
                 raise ValueError('导出时长与原片不一致，请检查视频或尝试快速模式')
-        except (OSError, BrokenPipeError) as exc:
+            finished = True
+        except OSError as exc:
             run.check()
             log.seek(0)
             if b'No space left' in log.read(4000):
                 raise ValueError('磁盘空间不足，请更换导出目录') from exc
             raise ValueError('AI 视频读写失败，请检查原片、磁盘空间与编码格式') from exc
         finally:
-            pipe.close()
-            run.proc = None
+            try:
+                pipe.close()
+            finally:
+                run.proc = None
+            if not finished:
+                # Windows may briefly retain the output handle after FFmpeg
+                # exits. Only retry the private, unfinished file in this job.
+                for delay in (.02, .05, .1, .2, .4, .8, 0):
+                    try:
+                        out.unlink(missing_ok=True)
+                        break
+                    except PermissionError as exc:
+                        if not delay or getattr(exc, 'winerror', None) not in (5, 32, 33):
+                            raise
+                        time.sleep(delay)
     return timeline.predictions
