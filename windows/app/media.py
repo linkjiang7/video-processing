@@ -80,7 +80,7 @@ def inspect(path):
             fps=float(Fraction(rate)) if rate!='0/0' else 30
             if w*h>40000000 or min(w,h)<1: raise ValueError()
             info.update(width=w,height=h,fps=round(fps or 30,9),vcodec=v.get('codec_name',''),
-                        hdr=v.get('color_transfer') in ('smpte2084','arib-std-b67'))
+                        matrix=v.get('color_space',''),hdr=v.get('color_transfer') in ('smpte2084','arib-std-b67'))
         return info
     except (ValueError,KeyError,OSError,subprocess.SubprocessError,ZeroDivisionError) as e:
         raise ValueError('未找到可用的音视频轨道，请检查格式或文件完整性') from e
@@ -90,7 +90,7 @@ SAFE = ['-protocol_whitelist','file,pipe','-format_whitelist',
         'mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,avi,mpegts,mpeg,mpegvideo,flv,asf,ogg,mp3,wav,aac,flac,aiff,amr,caf,ac3,ape,adts,w64,alac']
 def probe(path):
     cmd = [PROBE,'-v','error',*SAFE,'-show_entries',
-           'stream=index,codec_type,codec_name,channels,width,height,avg_frame_rate,r_frame_rate,duration,nb_frames,color_transfer,codec_tag_string,start_time:stream_disposition=attached_pic:stream_side_data=rotation:format=duration:format_tags=com.apple.quicktime.content.identifier','-of','json',str(path)]
+           'stream=index,codec_type,codec_name,channels,width,height,avg_frame_rate,r_frame_rate,duration,nb_frames,color_transfer,color_space,codec_tag_string,start_time:stream_disposition=attached_pic:stream_side_data=rotation:format=duration:format_tags=com.apple.quicktime.content.identifier','-of','json',str(path)]
     return json.loads(subprocess.check_output(cmd,creationflags=NO_WIN,stderr=subprocess.DEVNULL,timeout=35))
 
 def thumb(path,info,time=0):
@@ -277,6 +277,7 @@ class Runner:
     def __init__(self,callback=lambda p,s:None, event=None):
         self.callback=callback
         self.event=event or threading.Event()
+        self.still_memo = None
         self.proc=None
     def check(self):
         if self.event.is_set(): raise Cancelled()

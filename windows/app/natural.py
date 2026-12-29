@@ -83,6 +83,22 @@ def infer(image, mask, run):
         _lock.release()
 
 
+def predict_still(frame, holes, run):
+    """Reuse one exact model input in this editor only. Never cache a thumbnail."""
+    memo = getattr(run, 'still_memo', None)
+    if memo is None:
+        return infer(frame, holes, run)
+    run.check()
+    key = frame.shape, frame.tobytes(), holes.tobytes()
+    entry = memo.get('last')
+    if entry is not None and entry[0] == key:
+        return entry[1]
+    result = infer(frame, holes, run)
+    run.check()
+    memo['last'] = (key, result)
+    return result
+
+
 def partitions(mask, depth=0, offset=(0, 0)):
     """Split across blank strips, never across a selected pixel."""
     bounds = mask.getbbox()
@@ -131,6 +147,11 @@ class EdgeGuide:
         self.active=y,x
         x=x+(l-self.box[0]);y=y+(t-self.box[1])
         center=y*width+x
+        self.center=center
+        directions=((-1,0),(1,0),(0,-1),(0,1),(-1,-1),(-1,1),(1,-1),(1,1))
+        self.adjacent=np.stack([
+            (np.clip(y+dy,0,height-1)*width+np.clip(x+dx,0,width-1)).astype('i4')
+            for dx,dy in directions])
         ids=[];ends=[];scales=[]
         def search(dx,dy):
             result=np.zeros(x.shape,dtype='i4')
@@ -153,8 +174,7 @@ class EdgeGuide:
         self.span=np.where(self.cost>0,self.length,99).min(0)
         self.narrow=float((self.span<=11).mean())>.83
 
-    def calculate(self,image):
-        raw=np.asarray(image.crop(self.box).convert('RGB')).reshape(-1,3)
+    def calculate(self,raw):
         a=raw[self.ids].astype('f')
         delta=raw[self.ends]-a
         grid=a+delta*self.f[:,:,None]
@@ -168,10 +188,30 @@ class EdgeGuide:
         confidence=np.minimum(1.,np.maximum(0.,(15-self.span)/7))
         return color, variation, distance,confidence
 
+    def harmonize(self, raw, estimate):
+        patch = raw.astype('f')
+        for _ in range(3):
+            patch[self.center] = estimate
+            neighbors = patch[self.adjacent]
+            diff = np.abs(neighbors-estimate).mean(axis=2, keepdims=True)
+            weights = 1 / (1 + (diff/32)**2)
+            weights[4:] *= .7
+            mean = (neighbors*weights).sum(axis=0)/weights.sum(axis=0)
+            estimate = estimate + .45*(mean-estimate)
+        return estimate
+
     def refine(self, image, estimate, propagated):
         if self.active is None:
             return estimate
-        base, variation, distance, confidence = self.calculate(image)
+        crop = image.crop(self.box)
+        raw = np.asarray(crop.convert('RGB')).reshape(-1,3)
+        if image.mode == 'RGBA':
+            # Hidden colors must not influence a visible repair.
+            valid = np.asarray(crop.getchannel('A')).ravel() != 0
+            if not valid.all():
+                raw = raw.copy()
+                raw[~valid] = 0
+        base, variation, distance, confidence = self.calculate(raw)
         result = np.array(estimate)
         neural = result[self.active].astype('f')
         # Do not interpolate across a hard edge. Prefer opposing samples when
@@ -182,6 +222,11 @@ class EdgeGuide:
             trust = np.clip((change-14)/35, 0, 1)*confidence
             f += (1-f)*trust*np.clip((40-variation)/25, 0, 1)
         blended = neural + (base-neural)*f[:, None]
+        # Relax tiny seams without diffusing across real high-contrast lines.
+        # Real neighbors remain fixed. At most three source pixels of context
+        # can influence the estimate. The full edit mask is never enlarged.
+        if np.any(confidence):
+            blended = self.harmonize(raw, blended)
         result[self.active] = blended.round().clip(0, 255).astype('uint8')
         return Image.fromarray(result)
 
@@ -327,7 +372,8 @@ class Patch:
                             result = (shifted.astype(np.int16)+bias).clip(0, 255).astype(np.uint8)
         propagated = result is not None
         if result is None:
-            result = infer(frame, self.holes, run)
+            result = (predict_still(frame, self.holes, run) if time is None
+                      else infer(frame, self.holes, run))
             self.predictions += 1
             if time is not None:
                 if self.key is not None and error < 9 and moving < .12:
@@ -426,9 +472,93 @@ class Timeline:
         return image
 
 
+class PlanarFrame:
+    """Video-range I420 with even storage dimensions. Only local RGB crops are
+    materialized. Keep the original planes outside the user's luma and 2x2
+    chroma mask instead of converting an entire video through RGB twice."""
+    mode = 'RGB'
+
+    @staticmethod
+    def frame_bytes(size):
+        w, h = size
+        return ((w+1)//2) * ((h+1)//2) * 6
+
+    def __init__(self, data, size, hd):
+        self.size = size
+        self.hd = hd
+        self.data = bytearray(data)
+        w, h = size
+        self.stride = w + w % 2
+        pixels = self.stride * (h+h%2)
+        flat = np.frombuffer(self.data, dtype='u1')
+        self.y = flat[:pixels].reshape(-1, self.stride)
+        self.cb, self.cr = flat[pixels:].reshape(2, -1, self.stride//2)
+
+    def crop(self, box):
+        x, y, r, b = box
+        rgb = np.empty((b-y, r-x, 3), dtype='u1')
+        cols = np.arange(x, r) // 2
+        # Bound scratch space for an unusually large mask.
+        step = max(1, 256_000 // (r-x))
+        for top in range(y, b, step):
+            end = min(b, top+step)
+            rows = np.arange(top, end)[:, None] // 2
+            block = rgb[top-y:end-y]
+            luma = (self.y[top:end,x:r].astype('f')-16)*(255/219)
+            cb = self.cb[rows, cols].astype('f')-128
+            cr = self.cr[rows, cols].astype('f')-128
+            if self.hd:
+                red, gu, gv, blue = 1.792741, .213249, .532909, 2.112402
+            else:
+                red, gu, gv, blue = 1.596027, .391762, .812968, 2.017232
+            block[:,:,0] = (luma+red*cr).round().clip(0,255)
+            block[:,:,1] = (luma-gu*cb-gv*cr).round().clip(0,255)
+            block[:,:,2] = (luma+blue*cb).round().clip(0,255)
+        return Image.fromarray(rgb)
+
+    def paste(self, estimate, box, mask):
+        x, y, right, bottom = box
+        left = x-x%2
+        width = right+right%2-left
+        kr, kb = (.2126, .0722) if self.hd else (.299, .114)
+        # Split on even rows, so no chroma cell is written twice.
+        step = max(2, (256_000//width)//2*2)
+        samples = np.asarray(estimate)
+        region = np.asarray(mask)
+        for top in range(y-y%2, bottom, step):
+            end = min(bottom+bottom%2, top+step)
+            src = slice(max(0,top-y), min(bottom-y,end-y))
+            dy, dx = np.nonzero(region[src])
+            if not len(dx):
+                continue
+            dy += src.start
+            red, green, blue = samples[dy,dx].astype('f').T
+            lum = kr*red + (1-kr-kb)*green + kb*blue
+            self.y[dy+y,dx+x] = (16+(219/255)*lum).round().clip(16,235)
+            # Average only the repaired samples of each affected 2x2 cell.
+            # Untouched chroma cells are copied bit-for-bit to the encoder.
+            index = ((dy+y-top)//2)*(width//2)+(dx+x-left)//2
+            count = np.bincount(index)
+            touched = np.flatnonzero(count)
+            cy, cx = np.divmod(touched, width//2)
+            for plane, channel, k in ((self.cb,blue,kb), (self.cr,red,kr)):
+                total = np.bincount(index, weights=channel-lum)
+                value = 128+total[touched]*(112/255/(1-k))/count[touched]
+                plane[cy+top//2,cx+left//2] = value.round().clip(16,240)
+
+    def tobytes(self):
+        return self.data
+
+
+def _is_hd(info):
+    return info.get('hdr') or info.get('matrix') in ('bt709', 'bt2020nc', 'bt2020c')
+
+
 def _video_filter(media, info):
-    # Orient, tone-map HDR if needed, then remove any even-size encoder padding.
-    return media.vf(info, post=[f"crop={info['width']}:{info['height']}:0:0:exact=1", 'format=rgb24'])[1]
+    # FFmpeg already applies rotation. Normalize range before interpreting
+    # samples. Keep odd input dimensions in the editor and pad only for encode.
+    matrix = 'bt709' if _is_hd(info) else 'bt601'
+    return media.vf(info, post=[f'scale=out_color_matrix={matrix}:out_range=tv', 'format=yuv420p'])[1]
 
 
 def preview(path, info, options, run):
@@ -444,11 +574,12 @@ def preview(path, info, options, run):
         pos = min(t, max(0, info['duration']-1/max(1, info['fps'])))
         command = [media.FF, '-nostdin', '-v', 'error', *media.source(path, pos),
                    *media.VIDEO, '-frames:v', '1', '-vf', _video_filter(media, info),
-                   '-an', '-pix_fmt', 'rgb24', '-f', 'rawvideo', 'pipe:1']
+                   '-an', '-pix_fmt', 'yuv420p', '-f', 'rawvideo', 'pipe:1']
         data = subprocess.check_output(command, creationflags=media.NO_WIN, timeout=40, stderr=subprocess.DEVNULL)
-        if len(data) != info['width']*info['height']*3:
+        if len(data) != PlanarFrame.frame_bytes(timeline.size):
             raise ValueError('无法读取这一帧，请向前移动一帧')
-        image = timeline.apply(Image.frombytes('RGB', timeline.size, data), t, run)
+        frame = timeline.apply(PlanarFrame(data, timeline.size, _is_hd(info)), t, run)
+        image = frame.crop((0, 0, *timeline.size))
     else:
         raise ValueError('请添加图片或视频')
     run.check()
@@ -486,26 +617,30 @@ class _Pipeline:
 
 
 def video(path, info, out, options, run):
-    """Stream RGB frames. Audio comes directly from the untouched source."""
+    """Stream I420 frames. Audio comes directly from the untouched source."""
     import media
     timeline = Timeline(info, options)
     w, h = timeline.size
+    size = PlanarFrame.frame_bytes(timeline.size)
+    hd = _is_hd(info)
     rate = Fraction(str(max(1., min(120., info['fps'])))).limit_denominator(100000)
     duration = info['duration']
     audio = info['hasAudio'] and options.get('sound', True)
     head = [media.FF, '-hide_banner', '-v', 'error', '-nostdin', '-filter_threads', '3', '-threads', '3']
     filters = f'fps={rate}:start_time=0:round=near,'+_video_filter(media, info)
     decode = [*head, *media.source(path), *media.VIDEO, '-vf', filters, '-an', '-sn', '-dn',
-              '-pix_fmt', 'rgb24', '-f', 'rawvideo', 'pipe:1']
-    encode = [*head, '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-video_size', f'{w}x{h}',
-              '-framerate', str(rate), '-i', 'pipe:0']
+              '-pix_fmt', 'yuv420p', '-f', 'rawvideo', 'pipe:1']
+    # A raw pipe carries no matrix metadata. Set the same matrix at BOTH
+    # ends, or FFmpeg can convert HD samples from an assumed 601 to 709 twice.
+    color = ['-color_range', 'tv', '-colorspace', 'bt709' if hd else 'smpte170m']
+    encode = [*head, '-y', '-f', 'rawvideo', '-pix_fmt', 'yuv420p', '-video_size', f'{w+w%2}x{h+h%2}',
+              '-framerate', str(rate), *color, '-i', 'pipe:0']
     if audio:
         encode += [*media.source(path), *media.VIDEO, '-map', '1:a:0', *media.AAC,
                    '-af', 'aresample=async=1:first_pts=0', '-t', f'{duration:.7f}']
     else:
         encode += [*media.VIDEO, '-an']
-    encode += [*media.CLEAN, '-vf', 'pad=ceil(iw/2)*2:ceil(ih/2)*2',
-               *media.vcodec(17), *media.FAST, out]
+    encode += [*media.CLEAN, *media.vcodec(17), *color, *media.FAST, out]
     clock = 0
     pipe = _Pipeline()
     finished = False
@@ -522,14 +657,14 @@ def video(path, info, out, options, run):
             pipe.procs.append(writer)
             while True:
                 run.check()
-                frame = reader.stdout.read(w*h*3)
+                frame = reader.stdout.read(size)
                 if not frame:
                     break
-                if len(frame) != w*h*3:
+                if len(frame) != size:
                     raise ValueError('视频帧不完整，已停止导出')
                 t = float(clock/rate)
                 run.tick(.02+.94*min(1, t/duration), f'AI 自然修补 · 第 {clock+1} 帧')
-                image = timeline.apply(Image.frombytes('RGB', (w, h), frame), t, run)
+                image = timeline.apply(PlanarFrame(frame, timeline.size, hd), t, run)
                 run.check()
                 writer.stdin.write(image.tobytes())
                 clock += 1

@@ -83,6 +83,8 @@ def run(browser, ws, directory, name, *, video=False, sample=False):
         blob = previews[-1].body()
         preview = Image.open(io.BytesIO(blob))
         assert preview.width > 0 and preview.height > 0
+        if not video:
+            assert ws.still_memo and 'last' in ws.still_memo[1]
         page.click('[data-do=run]')
         page.wait_for_selector('#task .state:is(.done,.error,.partial)', timeout=240000)
         assert page.locator('#task .state.done').count() == 1, page.locator('#task').inner_text()
@@ -92,6 +94,7 @@ def run(browser, ws, directory, name, *, video=False, sample=False):
         if video:
             assert result['hasAudio'] and abs(result['duration']-2) < .035
         else:
+            assert ws.still_memo is None
             with Image.open(out) as im:
                 assert im.size == preview.size and im.tobytes() == preview.tobytes()
                 if not sample:

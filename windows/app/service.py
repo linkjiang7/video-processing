@@ -47,6 +47,7 @@ class Workspace:
         if remote: self.dest=self.cache/'导出'
         self.dest.mkdir(exist_ok=True)
         self.preview=None
+        self.still_memo=None
         self.sources={}
         self.files={}
         self.jobs={}
@@ -68,6 +69,7 @@ class Workspace:
         self.closed=True
         with self.lock:
             if self.preview: self.preview[2].cancel()
+            self.still_memo=None
             for j in self.jobs.values():
                 if j['status'] in ('queued','running'): j['_runner'].cancel()
         self.work.put(None)
@@ -85,6 +87,7 @@ class Workspace:
     def drop(self,ref):
         with self.lock:
             if self.preview and self.preview[0]==ref: self.preview[2].cancel()
+            if self.still_memo and self.still_memo[0]==ref: self.still_memo=None
             record=self.sources.pop(ref,None)
             if record and record[2]:
                 if any(ref in j['_ids'] and j['status'] in ('queued','running') for j in self.jobs.values()):return
@@ -116,6 +119,10 @@ class Workspace:
                     job.update(progress=min(99,round((pos+fraction)/len(groups)*100)),
                                message=(f'{pos+1}/{len(groups)} · ' if len(groups)>1 else '')+label)
             job['_runner']=media.Runner(progress)
+            if (kind=='repairImage' and options.get('aiRepair') is True and
+                    self.still_memo and self.still_memo[0]==ids[0]):
+                job['_runner'].still_memo=self.still_memo[1]
+                self.still_memo=None
             self.jobs[key]=job
             self.work.put(job)
             return key
@@ -149,6 +156,7 @@ class Workspace:
             except Exception as e:
                 job.update(status='error',message=friendly(e))
             finally:
+                run.still_memo=None
                 with self.lock:
                     for path,i in sum(job['_groups'],[]):
                         if i['id'] not in self.sources and path.parent==self.cache:
@@ -248,6 +256,12 @@ def create_app(ws):
             if not record: abort(404)
             if ws.preview: ws.preview[2].cancel()
             ws.preview = (ref, ticket, runner)
+            if record[1]['kind'] == 'image':
+                if not ws.still_memo or ws.still_memo[0] != ref:
+                    ws.still_memo = (ref, {})
+                runner.still_memo = ws.still_memo[1]
+            else:
+                ws.still_memo = None
         try:
             import natural
             data = natural.preview(*record[:2], options, runner)
