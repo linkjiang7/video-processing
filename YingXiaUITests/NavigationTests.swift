@@ -36,7 +36,7 @@ final class NavigationTests: XCTestCase {
         process.tap()
         // Hosted simulators can stall during codec startup. Keep the result assertion
         // and capture the editor state on failure, including any progress or error.
-        guard app.navigationBars["处理完成"].waitForExistence(timeout: 180) else {
+        guard app.navigationBars["处理完成"].waitForExistence(timeout: name == "RepairAIExport" ? 420 : 180) else {
             capture("RepairFailure")
             return XCTFail("去水印没有到达结果页。\(app.debugDescription)")
         }
@@ -116,7 +116,12 @@ final class NavigationTests: XCTestCase {
         preview.tap()
         let status = app.staticTexts["repair.previewStatus"].firstMatch
         let shown = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", "AI 修补预览"), object: status)
-        XCTAssertEqual(XCTWaiter.wait(for: [shown], timeout: 150), .completed, app.debugDescription)
+        // CPU-only simulators can take several minutes on the first 800 px
+        // Core ML prediction. Still require the actual preview before export.
+        guard XCTWaiter.wait(for: [shown], timeout: 420) == .completed else {
+            capture("RepairFailure")
+            return XCTFail("AI 修补预览没有就绪。\(app.debugDescription)")
+        }
         capture("RepairAIPreview")
         exportRepair(in: app, captureAs: "RepairAIExport")
     }

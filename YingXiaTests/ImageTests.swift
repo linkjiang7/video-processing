@@ -55,7 +55,16 @@ final class ImageTests: XCTestCase {
     }
 
     private func render(_ tool: Tool, _ files: [URL], _ options: Settings = Settings()) async throws -> URL {
-        let job = Job(tool: tool, inputs: files, folder: folder, options: options)
+        // Library creates a new directory per export. Run all design variants
+        // without colliding with earlier PNGs or weakening overwrite checks.
+        let destination: URL
+        if tool.isDesign {
+            destination = folder.appendingPathComponent(UUID().uuidString, isDirectory: true)
+            try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: false)
+        } else {
+            destination = folder
+        }
+        let job = Job(tool: tool, inputs: files, folder: destination, options: options)
         let output = try await ImageEngine.run(job) { _ in }
         XCTAssertEqual(output.count, 1)
         return try XCTUnwrap(output.first)
