@@ -80,7 +80,8 @@ enum WhiteSampler {
 }
 
 enum RepairPixels {
-    static func render(_ image: CGImage, regions: [RepairRegion], alpha: Bool, ai: Bool = false) throws -> CGImage {
+    static func render(_ image: CGImage, regions: [RepairRegion], alpha: Bool, ai: Bool = false,
+                       memo: RepairMemo? = nil) throws -> CGImage {
         try Task.checkCancellation()
         let w = image.width, h = image.height
         let mask = try RepairMask(width: w, height: h, regions: regions)
@@ -93,7 +94,7 @@ enum RepairPixels {
                            stride: row, channels: 4)
         }
         if ai {
-            let natural = try NaturalRepair(mask: mask)
+            let natural = try NaturalRepair(mask: mask, memo: memo)
             try natural.renderRGBA(bytes.assumingMemoryBound(to: UInt8.self), row: row, alpha: alpha)
         }
         guard let result = surface.makeImage() else { throw MediaError("无法生成修补后的图片。") }

@@ -95,6 +95,28 @@ enum Tool: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
+/// One still-image prediction per editor. Match every input byte, not file names
+/// or view size. A differently scaled export therefore always runs on its own
+/// pixels. No preview data is written to disk or retained after reset.
+final class RepairMemo: @unchecked Sendable {
+    typealias Pixel = SIMD4<UInt8>
+    private let lock = NSLock()
+    private var last: (pixels: [Pixel], mask: [UInt8], output: [Pixel])?
+
+    func result(_ pixels: [Pixel], mask: [UInt8],
+                predict: () throws -> [Pixel]) throws -> [Pixel] {
+        lock.lock()
+        defer { lock.unlock() }
+        try Task.checkCancellation()
+        if let last, last.mask == mask, last.pixels == pixels { return last.output }
+        last = nil
+        let output = try predict()
+        try Task.checkCancellation()
+        last = (pixels, mask, output)
+        return output
+    }
+}
+
 struct Settings: Sendable {
     var start: Double = 0
     var end: Double = 0
@@ -119,6 +141,7 @@ struct Settings: Sendable {
     var gifEdge = 480
     var repairs: [RepairRegion] = []
     var aiRepair = false
+    let repairMemo = RepairMemo()
     var design = PhotoDesign()
 
     /// Keep only relative times in the history. No source URL or pixel masks are needed

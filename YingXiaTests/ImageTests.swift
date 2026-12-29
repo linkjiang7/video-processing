@@ -394,6 +394,44 @@ extension ImageTests {
         XCTAssertEqual(try Data(contentsOf: input), original)
     }
 
+    func testAIStillMemoRequiresExactPixelsAndSelection() throws {
+        let settings = Settings()
+        let second = settings
+        let input = [RepairMemo.Pixel](repeating: .zero, count: 4)
+        var calls = 0
+        func predict() -> [RepairMemo.Pixel] {
+            calls += 1
+            return [RepairMemo.Pixel](repeating: RepairMemo.Pixel(repeating: UInt8(calls)), count: 4)
+        }
+        let first = try settings.repairMemo.result(input, mask: [0, 0, 0, 255], predict: predict)
+        XCTAssertEqual(try second.repairMemo.result(input, mask: [0, 0, 0, 255], predict: predict), first)
+        var changed = input
+        changed[0].x = 1
+        XCTAssertNotEqual(try second.repairMemo.result(changed, mask: [0, 0, 0, 255], predict: predict), first)
+        _ = try second.repairMemo.result(changed, mask: [0, 0, 255, 0], predict: predict)
+        _ = try Settings().repairMemo.result(changed, mask: [0, 0, 255, 0], predict: predict)
+        XCTAssertEqual(calls, 4)
+    }
+
+    func testAIStrokeGuideRebuildsThinGapsAndRejectsMirroredBorders() throws {
+        typealias Pixel = NaturalRepair.Pixel
+        let background = Pixel(72, 114, 142, 255)
+        let artifact = Pixel(217, 216, 212, 255)
+        let n = 24
+        var image = [Pixel](repeating: background, count: n * n)
+        var mask = [UInt8](repeating: 0, count: n * n)
+        for y in 0..<n {
+            for x in [2, 11, 12] { mask[y * n + x] = 255; image[y * n + x] = artifact }
+        }
+        let guide = try NaturalRepair.StrokeGuide(mask: mask, side: n, validX: 2..<n, validY: 0..<n)
+        try guide.refine(&image, propagated: true)
+        for y in 0..<n {
+            XCTAssertEqual(image[y * n + 2], artifact)
+            for x in [11, 12] { XCTAssertEqual(image[y * n + x], background) }
+        }
+        for i in image.indices where mask[i] == 0 { XCTAssertEqual(image[i], background) }
+    }
+
     func testAIProtectsFlatCornersWithoutClippingTexture() throws {
         typealias Pixel = NaturalRepair.Pixel
         let flat = Pixel(129, 83, 39, 255)

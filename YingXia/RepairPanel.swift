@@ -495,8 +495,9 @@ struct RepairPanel: View {
         result = nil
         guard key.enabled, let frame, key.time == time, !key.regions.isEmpty else { return }
         do {
+            let memo = video ? nil : options.repairMemo
             let task = Task.detached(priority: .userInitiated) {
-                try RepairPixels.render(frame.image, regions: key.regions, alpha: key.alpha, ai: key.ai)
+                try RepairPixels.render(frame.image, regions: key.regions, alpha: key.alpha, ai: key.ai, memo: memo)
             }
             let preview = try await withTaskCancellationHandler {
                 try await task.value

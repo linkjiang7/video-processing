@@ -6,6 +6,109 @@ import Foundation
 final class NaturalRepair {
     typealias Pixel = RepairModel.Pixel
 
+    /// Bridge only short gaps with real samples on opposite sides. Store the
+    /// geometry once per mask. Reject reflected border samples and covered
+    /// neighbors, even when another letter is close to the first.
+    struct StrokeGuide {
+        struct Pair {
+            let a: Int32
+            let b: Int32
+            let ratio: Float
+            let weight: Float
+        }
+        struct Point {
+            let index: Int
+            let start: Int
+            let end: Int
+            let confidence: Float
+        }
+        private var pairs: [Pair] = []
+        private var points: [Point] = []
+
+        init(mask: [UInt8], side: Int, validX: Range<Int>, validY: Range<Int>) throws {
+            guard mask.count == side * side, mask.lazy.filter({ $0 != 0 }).prefix(60_001).count <= 60_000 else { return }
+            let directions = [(1,0), (0,1), (1,1), (1,-1), (2,1), (1,2), (-1,2), (2,-1)]
+            for y in validY {
+                if y % 16 == 0 { try Task.checkCancellation() }
+                for x in validX where mask[y * side + x] != 0 {
+                    let i = y * side + x
+                    let start = pairs.count
+                    var shortest: Float = 15
+                    for (dx, dy) in directions {
+                        func probe(_ sign: Int) -> Int {
+                            for j in 1...10 {
+                                let u = x + sign * dx * j, v = y + sign * dy * j
+                                if !validX.contains(u) || !validY.contains(v) { return 0 }
+                                if mask[v * side + u] == 0 { return j }
+                            }
+                            return 0
+                        }
+                        let a = probe(-1)
+                        if a == 0 { continue }
+                        let b = probe(1)
+                        if b == 0 { continue }
+                        let distance = Float(a + b) * Float(dx * dx + dy * dy).squareRoot()
+                        if distance >= 15 { continue }
+                        let offset = dx + dy * side
+                        pairs.append(Pair(a: Int32(i - a * offset), b: Int32(i + b * offset),
+                                          ratio: Float(a) / Float(a + b), weight: 1 / powf(distance, 1.6)))
+                        shortest = min(distance, shortest)
+                    }
+                    if start < pairs.count {
+                        points.append(Point(index: i, start: start, end: pairs.count,
+                                            confidence: min(1, (15 - shortest) / 7)))
+                    }
+                }
+            }
+        }
+
+        /// Agreement across directions distinguishes a fine stroke on a
+        /// smooth surface from a true texture or a contrast boundary.
+        func refine(_ pixels: inout [Pixel], propagated: Bool) throws {
+            func difference(_ a: SIMD4<Float>, _ b: SIMD4<Float>) -> Float {
+                (abs(a.x - b.x) + abs(a.y - b.y) + abs(a.z - b.z)) / 3
+            }
+            var colors = [SIMD4<Float>](repeating: .zero, count: 8)
+            var weights = [Float](repeating: 0, count: 8)
+            for (n, p) in points.enumerated() {
+                if n % 1024 == 0 { try Task.checkCancellation() }
+                var total: Float = 0, distance: Float = 0
+                var color = SIMD4<Float>.zero
+                for j in p.start..<p.end {
+                    let line = pairs[j]
+                    let a = SIMD4<Float>(pixels[Int(line.a)]), b = SIMD4<Float>(pixels[Int(line.b)])
+                    let sample = a + (b - a) * line.ratio
+                    let diff = difference(a, b)
+                    let w = line.weight / (1 + diff * diff / 225)
+                    colors[j - p.start] = sample
+                    weights[j - p.start] = w
+                    total += w
+                    color += sample * w
+                    distance += diff * w
+                }
+                guard total > 0 else { continue }
+                color /= total
+                distance /= total
+                var variation: Float = 0
+                for j in 0..<(p.end - p.start) {
+                    variation += difference(colors[j], color) * weights[j]
+                }
+                variation /= total
+                let original = SIMD4<Float>(pixels[p.index])
+                let confidence = p.confidence
+                var f = confidence * 0.9 / (1 + distance * distance / 1156)
+                f /= 1 + variation * variation / 324
+                if propagated {
+                    let change = difference(original, color)
+                    let trust = min(1, max(0, (change - 14) / 35)) * confidence
+                    f += (1 - f) * trust * min(1, max(0, (40 - variation) / 25))
+                }
+                let blended = original + (color - original) * f
+                pixels[p.index] = Pixel(clamping: SIMD4<Int>(blended.rounded(.toNearestOrAwayFromZero)))
+            }
+        }
+    }
+
     private struct Window {
         let spans: [RepairMask.Span]
         let x: Int
@@ -16,6 +119,7 @@ final class NaturalRepair {
         let rows: [Int]
         let stencil: [UInt8]
         let probes: [Int]
+        let guide: StrokeGuide
 
         init(_ spans: [RepairMask.Span], mask: RepairMask, left: Int, top: Int,
              right: Int, bottom: Int) throws {
@@ -67,6 +171,12 @@ final class NaturalRepair {
                     points.append(v * n + u)
                 }
             }
+            func visible(_ origin: Int, _ limit: Int) -> Range<Int> {
+                let start = max(0, (-origin * n + size - 1) / size)
+                return start..<max(start, min(n, (limit - origin) * n / size))
+            }
+            self.guide = try StrokeGuide(mask: holes, side: n, validX: visible(ox, mask.width),
+                                         validY: visible(oy, mask.height))
             self.probes = points
             self.extent = size
             self.side = n
@@ -98,11 +208,13 @@ final class NaturalRepair {
     }
 
     private let windows: [Window]
+    private let memo: RepairMemo?
     private var history: [Int: History] = [:]
     private var lastTime: Double?
     private(set) var predictions = 0
 
-    init(mask: RepairMask) throws {
+    init(mask: RepairMask, memo: RepairMemo? = nil) throws {
+        self.memo = memo
         var list: [Window] = []
         func divide(_ spans: [RepairMask.Span], depth: Int) throws {
             try Task.checkCancellation()
@@ -255,8 +367,16 @@ final class NaturalRepair {
         if reuse {
             result = []
         } else {
-            result = try RepairModel.shared.predict(values, mask: w.stencil, side: n)
-            predictions += 1
+            func predict() throws -> [Pixel] {
+                let output = try RepairModel.shared.predict(values, mask: w.stencil, side: n)
+                predictions += 1
+                return output
+            }
+            if let memo, time == nil {
+                result = try memo.result(values, mask: w.stencil, predict: predict)
+            } else {
+                result = try predict()
+            }
         }
         for i in w.stencil.indices where w.stencil[i] != 0 {
             if !reuse { values[i] = result[i] }
@@ -281,7 +401,9 @@ final class NaturalRepair {
                 values[i] = flat.constrain(values[i])
             }
         }
+        // The motion reference is always an inference, never a recursive blend.
         if !reuse, let time { history[index] = History(frame: values, time: time) }
+        try w.guide.refine(&values, propagated: reuse)
         return values
     }
 

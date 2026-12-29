@@ -33,10 +33,17 @@ final class NavigationTests: XCTestCase {
     private func exportRepair(in app: XCUIApplication, captureAs name: String) {
         let process = app.buttons["process"]
         XCTAssertTrue(process.isEnabled, app.debugDescription)
-        process.tap()
-        // Hosted simulators can stall during codec startup. Keep the result assertion
-        // and capture the editor state on failure, including any progress or error.
-        guard app.navigationBars["处理完成"].waitForExistence(timeout: name == "RepairAIExport" ? 420 : 180) else {
+        XCTAssertTrue(process.isHittable, app.debugDescription)
+        process.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        let completed = app.navigationBars["处理完成"]
+        let cancel = app.buttons["processing.cancel"]
+        // The button must yield to progress or the result before waiting for a
+        // slow codec. A missed tap must not be mistaken for a slow prediction.
+        if !completed.waitForExistence(timeout: 3) && !cancel.exists && !completed.exists {
+            capture("RepairFailure")
+            return XCTFail("点按后没有进入处理或结果页。\(app.debugDescription)")
+        }
+        guard completed.waitForExistence(timeout: name == "RepairAIExport" ? 360 : 180) else {
             capture("RepairFailure")
             return XCTFail("去水印没有到达结果页。\(app.debugDescription)")
         }

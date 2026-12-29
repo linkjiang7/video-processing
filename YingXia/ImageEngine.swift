@@ -71,7 +71,7 @@ enum ImageEngine {
                         let source = try input.decode(edge: options.imageEdge)
                         progress(0.15)
                         return try RepairPixels.render(source, regions: options.repairs, alpha: ext == "png",
-                                                       ai: options.aiRepair)
+                                                       ai: options.aiRepair, memo: options.repairMemo)
                     }
                     progress(0.88)
                     try write(pixels, ext: ext, quality: options.quality, to: scratch)

@@ -37,7 +37,7 @@ struct Editor: View {
         }
     }
 
-    var body: some View {
+    private var editorForm: some View {
         Form {
             if tool == .live {
                 Section {
@@ -68,13 +68,18 @@ struct Editor: View {
                 chooser
             }
         }
-        .disabled(busy)
+    }
+
+    var body: some View {
+        // Give the actions their own hit-test area outside the scrolling form.
+        // The selected row can change height when a long-running preview finishes.
+        VStack(spacing: 0) {
+            editorForm.disabled(busy)
+            if busy || selection != nil { controlBar.fixedSize(horizontal: false, vertical: true) }
+        }
         .navigationTitle(tool.rawValue)
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(busy)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if busy || selection != nil { controlBar }
-        }
         #if YINGXIA_CI_PHOTOS && targetEnvironment(simulator)
         .task {
             guard let sample = VideoFixture.requestedRepair, tool == sample.tool, selection == nil else { return }
@@ -222,6 +227,7 @@ struct Editor: View {
                         Spacer()
                     }
                     Button("取消", role: .cancel) { processing?.cancel() }
+                        .accessibilityIdentifier("processing.cancel")
                 }
                 Text("请保持映匣在前台").font(.footnote).foregroundStyle(.secondary)
             } else if tool.isDesign {
@@ -241,7 +247,7 @@ struct Editor: View {
             } else {
                 Button(action: { process() }) {
                     Label(pair ? "验证与预览" : "开始处理", systemImage: pair ? "livephoto" : "play.fill")
-                        .frame(maxWidth: .infinity)
+                        .frame(maxWidth: .infinity).contentShape(Rectangle())
                 }
                 .buttonStyle(.borderedProminent).controlSize(.large)
                 .disabled(tool.repairs && (options.repairs.isEmpty || options.repairs.contains(where: \.needsInk)))
@@ -341,6 +347,9 @@ struct Editor: View {
         guard let selection, !busy else { return }
         player?.pause()
         let id = UUID()
+        #if YINGXIA_CI_PHOTOS && targetEnvironment(simulator)
+        print("Editor: export requested", tool.rawValue, "ai", options.aiRepair)
+        #endif
         operation = id
         progress = 0
         processing = Task { @MainActor in
@@ -351,6 +360,9 @@ struct Editor: View {
                         if operation == id { progress = min(1, max(progress ?? 0, value)) }
                     }
                 }
+                #if YINGXIA_CI_PHOTOS && targetEnvironment(simulator)
+                print("Editor: product created", product.bytes, "cancelled", Task.isCancelled)
+                #endif
                 if Task.isCancelled { Workspace.discard(product.folder); return }
                 history.add(product)
                 albumItem = save && tool.isDesign ? product.id : nil
@@ -360,6 +372,9 @@ struct Editor: View {
     }
 
     private func show(_ error: Error) {
+        #if YINGXIA_CI_PHOTOS && targetEnvironment(simulator)
+        print("Editor: operation stopped", type(of: error), (error as NSError).code)
+        #endif
         guard !(error is CancellationError), (error as NSError).code != NSUserCancelledError,
               processing?.isCancelled != true else { return }
         problem = error.localizedDescription
