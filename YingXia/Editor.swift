@@ -18,9 +18,16 @@ struct Editor: View {
     @State private var problem: String?
     @State private var result: Product?
 
+    @State private var selectingDesign = false
+    @State private var appendingPhotos = false
+    @State private var albumItem: UUID?
+
+    private var designLimit: Int {
+        tool == .wallpaper ? (appendingPhotos ? max(1, 4 - (selection?.urls.count ?? 0)) : 4) : 1
+    }
     private var busy: Bool { operation != nil }
     private var isImage: Bool { tool.category == .image }
-    private var multi: Bool { tool == .stitch || pair }
+    private var multi: Bool { tool == .stitch || tool == .wallpaper || pair }
     private var fileTypes: [UTType] {
         if pair { return [.jpeg, .heic, .quickTimeMovie] }
         switch tool.category {
@@ -47,10 +54,15 @@ struct Editor: View {
                     RepairPanel(url: selection.urls[0], duration: selection.duration, options: $options)
                         .id(selection.urls[0])
                 }
-                sourceSection(selection)
-                if !pair {
-                    OptionsPanel(tool: tool, options: $options, duration: selection.duration,
-                                 seek: seek, play: play)
+                if tool.isDesign {
+                    PhotoStudioPanel(tool: tool, urls: selection.urls, style: $options.design,
+                                     pick: choosePhotos, move: movePhoto, remove: removePhoto)
+                } else {
+                    sourceSection(selection)
+                    if !pair {
+                        OptionsPanel(tool: tool, options: $options, duration: selection.duration,
+                                     seek: seek, play: play)
+                    }
                 }
             } else {
                 chooser
@@ -68,7 +80,10 @@ struct Editor: View {
             guard let sample = VideoFixture.requestedRepair, tool == sample.tool, selection == nil else { return }
             do {
                 let scratch = try Workspace.makeFolder()
-                if sample == .photo {
+                if sample == .wall || sample == .mark {
+                    let count = sample == .wall ? 4 : 1
+                    load(files: try (0..<count).map { try VideoFixture.printSample($0, in: scratch) })
+                } else if sample == .photo {
                     load(files: [try VideoFixture.makeStamp(in: scratch)])
                 } else {
                     let movie = try await VideoFixture.make(in: scratch, moveStripe: true, whiteLetters: sample == .letters)
@@ -77,6 +92,8 @@ struct Editor: View {
             } catch { show(error) }
         }
         #endif
+        .photosPicker(isPresented: $selectingDesign, selection: $picked, maxSelectionCount: designLimit,
+                      selectionBehavior: .ordered, matching: .images, preferredItemEncoding: .current)
         .onChange(of: pair) { reset() }
         .onChange(of: picked) { _, items in
             if !items.isEmpty { picked = []; load(items: items) }
@@ -87,7 +104,7 @@ struct Editor: View {
             case .failure(let error): show(error)
             }
         }
-        .navigationDestination(item: $result) { item in ResultScreen(product: item) }
+        .navigationDestination(item: $result) { item in ResultScreen(product: item, saveOnOpen: albumItem == item.id) }
         .alert("未能完成", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
             Button("知道了", role: .cancel) {}
         } message: { Text(problem ?? "") }
@@ -111,7 +128,7 @@ struct Editor: View {
                 Text(note).font(.subheadline).foregroundStyle(.secondary)
                     .multilineTextAlignment(.center).lineSpacing(4)
                 if tool.category != .audio && !pair {
-                    PhotosPicker(selection: $picked, maxSelectionCount: multi ? 30 : 1,
+                    PhotosPicker(selection: $picked, maxSelectionCount: tool.isDesign ? designLimit : (multi ? 30 : 1),
                                  selectionBehavior: .ordered, matching: isImage ? .images : .videos,
                                  preferredItemEncoding: .current) {
                         Label("从相册选择", systemImage: "photo.on.rectangle")
@@ -134,6 +151,7 @@ struct Editor: View {
 
     private var instruction: String {
         if pair { return "选择一组实况文件" }
+        if tool == .wallpaper { return "选择 1 至 4 张照片" }
         if tool == .stitch { return "依次选择 2 至 30 张图片" }
         if tool.category == .image { return "选择一张图片" }
         if tool.category == .video { return "选择一段视频" }
@@ -141,6 +159,8 @@ struct Editor: View {
     }
     private var note: String {
         if pair { return "将电脑导出的实况 ZIP 存到「文件」并轻点解压。打开文件夹，同时选中 JPG 和 MOV。" }
+        if tool == .wallpaper { return "自动排版，选择相纸与背景，预览锁屏效果。模拟时钟和手机边框不会出现在壁纸里。" }
+        if tool == .watermark { return "输入文字，调整位置、透明度和字号。另存高清 PNG，不改动原图。" }
         if tool.repairs { return "请仅处理自己拥有或已获授权的素材。适合简单背景上的小水印，复杂纹理可能留痕。结果会另存，原文件不受影响。" }
         if tool == .privacy { return "导出副本会移除定位、相机和拍摄时间等元数据。请另行检查画面中的人脸、地址和文字。" }
         if tool == .live { return "截取 0.5 至 3 秒，选择静态封面。生成后可长按预览，确认后存入相册。" }
@@ -204,8 +224,22 @@ struct Editor: View {
                     Button("取消", role: .cancel) { processing?.cancel() }
                 }
                 Text("请保持映匣在前台").font(.footnote).foregroundStyle(.secondary)
+            } else if tool.isDesign {
+                HStack(spacing: 10) {
+                    Button("仅生成") { process() }
+                        .buttonStyle(.bordered).accessibilityIdentifier("studio.export")
+                    Button { process(save: true) } label: {
+                        Label(tool == .wallpaper ? "保存高清壁纸" : "处理并保存到相册", systemImage: "arrow.down.to.line")
+                            .lineLimit(1).minimumScaleFactor(0.75).frame(maxWidth: .infinity)
+                    }
+                    .accessibilityIdentifier("studio.save")
+                    .buttonStyle(.borderedProminent)
+                }
+                .controlSize(.large)
+                .tint(Color(red: 0.09, green: 0.43, blue: 0.42))
+                .disabled(tool == .watermark && options.design.cleanText.isEmpty)
             } else {
-                Button(action: process) {
+                Button(action: { process() }) {
                     Label(pair ? "验证与预览" : "开始处理", systemImage: pair ? "livephoto" : "play.fill")
                         .frame(maxWidth: .infinity)
                 }
@@ -217,6 +251,61 @@ struct Editor: View {
         .padding(.horizontal, 20).padding(.vertical, 12).background(.bar)
     }
 
+    private func choosePhotos(_ append: Bool, _ fromFiles: Bool) {
+        appendingPhotos = append && tool == .wallpaper
+        if fromFiles { showingFiles = true } else { selectingDesign = true }
+    }
+
+    private func movePhoto(_ first: Int, _ next: Int) {
+        guard let urls = selection?.urls, urls.indices.contains(first), urls.indices.contains(next) else { return }
+        selection?.urls.swapAt(first, next)
+        options.design.crops.swapAt(first, next)
+    }
+
+    private func removePhoto(_ i: Int) {
+        guard let urls = selection?.urls, urls.count > 1, urls.indices.contains(i) else { return }
+        selection?.urls.remove(at: i)
+        options.design.crops.remove(at: i)
+        options.design.crops.append(CardCrop())
+    }
+
+    private func installSelection(_ loaded: Selection) throws {
+        if appendingPhotos, tool == .wallpaper, var old = selection {
+            guard old.urls.count + loaded.urls.count <= 4 else {
+                Workspace.discard(loaded.folder)
+                throw MediaError("一张壁纸最多放 4 张照片，请减少新选照片的数量。")
+            }
+            let destination = old.folder.appendingPathComponent(UUID().uuidString, isDirectory: true)
+            do {
+                try FileManager.default.moveItem(at: loaded.folder, to: destination)
+            } catch {
+                Workspace.discard(loaded.folder)
+                throw error
+            }
+            old.urls += loaded.urls.enumerated().map { index, source in
+                destination.appendingPathComponent(String(index)).appendingPathComponent(source.lastPathComponent)
+            }
+            selection = old
+        } else {
+            let previous = selection
+            selection = loaded
+            if tool.isDesign, previous != nil {
+                options.design.crops = PhotoDesign().crops
+            } else {
+                options = Settings(tool: tool, duration: loaded.duration)
+            }
+            #if YINGXIA_CI_PHOTOS && targetEnvironment(simulator)
+            if VideoFixture.requestedRepair == .mark { options.design.text = "© 映匣" }
+            #endif
+            if tool == .wallpaper {
+                let display = UIScreen.main.nativeBounds
+                options.design.deviceAspect = Double(max(display.width, display.height) / max(1, min(display.width, display.height)))
+            }
+            if let previous { Workspace.discard(previous.folder) }
+        }
+        appendingPhotos = false
+    }
+
     private func load(items: [PhotosPickerItem] = [], files: [URL] = []) {
         guard !busy else { return }
         operation = UUID()
@@ -226,8 +315,7 @@ struct Editor: View {
             do {
                 let loaded = try await Selection.load(tool: tool, pair: pair, items: items, files: files)
                 if Task.isCancelled { Workspace.discard(loaded.folder); return }
-                selection = loaded
-                options = Settings(tool: tool, duration: loaded.duration)
+                try installSelection(loaded)
                 if loaded.duration > 0 && !tool.repairs {
                     player = AVPlayer(url: loaded.urls[0])
                     if tool == .live { seek(options.cover) }
@@ -249,7 +337,7 @@ struct Editor: View {
         player.play()
     }
 
-    private func process() {
+    private func process(save: Bool = false) {
         guard let selection, !busy else { return }
         player?.pause()
         let id = UUID()
@@ -265,6 +353,7 @@ struct Editor: View {
                 }
                 if Task.isCancelled { Workspace.discard(product.folder); return }
                 history.add(product)
+                albumItem = save && tool.isDesign ? product.id : nil
                 result = product
             } catch { show(error) }
         }
@@ -281,6 +370,7 @@ struct Editor: View {
         player = nil
         if let selection { Workspace.discard(selection.folder) }
         selection = nil
+        appendingPhotos = false
         options = Settings()
     }
 }

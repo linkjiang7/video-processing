@@ -66,8 +66,14 @@ struct Selection {
         let count = items.count + files.count
         let folder = try Workspace.makeFolder()
         do {
-            guard (pair ? count == 2 : (tool == .stitch ? (2...30).contains(count) : count == 1)) else {
-                throw MediaError(pair ? "请同时选中实况照片的 JPG 和 MOV 文件。" : "请选择 2 至 30 张图片。")
+            if pair {
+                guard count == 2 else { throw MediaError("请同时选中实况照片的 JPG 和 MOV 文件。") }
+            } else if tool == .stitch {
+                guard (2...30).contains(count) else { throw MediaError("请选择 2 至 30 张图片。") }
+            } else if tool == .wallpaper {
+                guard (1...4).contains(count) else { throw MediaError("请选择 1 至 4 张照片。") }
+            } else if count != 1 {
+                throw MediaError("这项工具一次处理一个文件。")
             }
             var urls: [URL] = []
             for item in items {
@@ -207,7 +213,7 @@ enum Processor {
             } else {
                 try options.validate(tool, duration: selection.duration)
                 switch tool {
-                case .convert, .shrink, .stitch, .privacy, .gif, .repairImage:
+                case .convert, .shrink, .stitch, .privacy, .gif, .repairImage, .wallpaper, .watermark:
                     files = try await ImageEngine.run(job, progress: progress)
                 case .audio, .trim, .extract:
                     files = try await AudioEngine.run(job, progress: progress)

@@ -12,13 +12,57 @@ enum VideoFixture {
         case letters = "-verifySyntheticWhite"
         case photo = "-verifySyntheticStamp"
 
-        var tool: Tool { self == .photo ? .repairImage : .repairVideo }
+        case wall = "-verifyWallpaper"
+        case mark = "-verifyWatermark"
+        var tool: Tool {
+            switch self {
+            case .photo: return .repairImage
+            case .wall: return .wallpaper
+            case .mark: return .watermark
+            default: return .repairVideo
+            }
+        }
     }
 
     static var requestedRepair: RepairSample? {
         ProcessInfo.processInfo.arguments.compactMap { RepairSample(rawValue: $0) }.first
     }
     #endif
+
+    /// Deterministic landscapes used only by CI. The user's library is not read.
+    static func printSample(_ index: Int, in folder: URL) throws -> URL {
+        let ctx = try ImageEngine.canvas(width: 960, height: 800, alpha: false)
+        func rgb(_ n: Int, _ alpha: CGFloat = 1) -> CGColor {
+            CGColor(srgbRed: CGFloat(n >> 16) / 255, green: CGFloat((n >> 8) & 255) / 255,
+                    blue: CGFloat(n & 255) / 255, alpha: alpha)
+        }
+        let colors = [[0x435485, 0xFEB984, 0x924B50, 0x402948],
+                      [0x477E88, 0xF7F1C9, 0x549783, 0x163C45],
+                      [0x719DCA, 0xEBF0F4, 0x4878A4, 0x293E66],
+                      [0x201C50, 0xD798B8, 0x57497A, 0x141832]][index]
+        let sky = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(),
+                             colors: [rgb(colors[0]), rgb(colors[1])] as CFArray, locations: [0, 1])!
+        ctx.drawLinearGradient(sky, start: CGPoint(x: 480, y: 800), end: CGPoint(x: 480, y: 188),
+                               options: [.drawsAfterEndLocation])
+        ctx.setFillColor(rgb(0xFFEDC4))
+        let center = [612, 347, 458, 657][index]
+        ctx.fillEllipse(in: CGRect(x: center - 93, y: 438 + index * 23, width: 186, height: 186))
+        for layer in 0...3 {
+            ctx.setFillColor(rgb(colors[layer < 2 ? 2 : 3], layer == 3 ? 1 : 0.53))
+            ctx.move(to: .zero)
+            for x in stride(from: 0, through: 960, by: 4) {
+                let u = Double(x) / 105 + Double(layer * 3 + index)
+                let y = 368 - 78 * Double(layer) + 71 * sin(u) + 24 * cos(2 * u) + 3 * sin(41 * u)
+                ctx.addLine(to: CGPoint(x: Double(x), y: y))
+            }
+            ctx.addLine(to: CGPoint(x: 960, y: 0))
+            ctx.closePath()
+            ctx.fillPath()
+        }
+        let file = folder.appendingPathComponent("mountain-\(index).png")
+        try ImageEngine.write(unwrap(ctx.makeImage()), ext: "png", quality: 1, to: file)
+        return file
+    }
 
     /// Two white letters over translucent blue, with a green line between them.
     static func makeStamp(in folder: URL) throws -> URL {

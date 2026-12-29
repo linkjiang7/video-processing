@@ -111,7 +111,8 @@ def attachments(node):
         if 'exportedFileName' in node: yield node
         for item in node.values(): yield from attachments(item)
 images = set()
-repair_images = ('RepairAIPreview', 'RepairAIExport', 'RepairWhiteExport', 'RepairWhite', 'RepairStampExport', 'RepairStamp',
+repair_images = ('StudioWallProof', 'StudioWallFile', 'StudioMarkProof', 'StudioMarkFile',
+                 'RepairAIPreview', 'RepairAIExport', 'RepairWhiteExport', 'RepairWhite', 'RepairStampExport', 'RepairStamp',
                  'RepairBox', 'RepairPreview', 'RepairExport')
 for entry in attachments(manifest):
     name = entry.get('suggestedHumanReadableName', '')
@@ -128,6 +129,7 @@ expected = {name for path in Path.cwd().glob('YingXia*Tests/*.swift')
             for name in re.findall(r'(?m)^    func (test\w+)\(', path.read_text())}
 if not (os.getenv('GITHUB_ACTIONS') == 'true' and os.getenv('RUNNER_ENVIRONMENT') == 'github-hosted'):
     expected.remove('testSavesEachPairAsOnePlayableLivePhotoInDisposableSimulator')
+    expected.remove('testWallpaperAndWatermarkEditorsExport')
     expected.remove('testAIPreviewAndExportPhoto')
     expected.remove('testRepairEditorDrawUndoPreviewAndExport')
     expected.remove('testRepairExtractsFixedWhiteLettersInEditor')

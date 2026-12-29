@@ -11,12 +11,15 @@ enum ImageEngine {
         guard let first = job.inputs.first, job.inputs.allSatisfy({ $0.isFileURL }) else {
             throw MediaError("请选择本地图片或视频。")
         }
-        guard job.tool == .stitch || job.inputs.count == 1 else {
+        guard job.tool == .stitch || job.tool == .wallpaper || job.inputs.count == 1 else {
             throw MediaError("这项工具一次只能处理一个文件。")
         }
         progress(0)
         let ext: String
         switch job.tool {
+        case .watermark, .wallpaper:
+            try options.design.validate(for: job.tool)
+            ext = "png"
         case .convert:
             ext = options.imageFormat.lowercased()
         case .repairImage:
@@ -56,6 +59,10 @@ enum ImageEngine {
             }
             try autoreleasepool {
                 switch job.tool {
+                case .watermark, .wallpaper:
+                    let output = try DesignRenderer.render(job.tool, inputs: job.inputs,
+                                                           design: options.design, proof: false, progress: progress)
+                    try write(output, ext: ext, quality: 1, to: scratch)
                 case .privacy:
                     try removeMetadata(first, options, ext: ext, to: scratch, progress: progress)
                 case .repairImage:

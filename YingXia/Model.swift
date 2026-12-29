@@ -19,6 +19,8 @@ enum Tool: String, CaseIterable, Identifiable, Sendable {
     case shrink = "图片压缩"
     case privacy = "清除 EXIF"
     case repairImage = "图片去水印"
+    case wallpaper = "拍立得壁纸"
+    case watermark = "图片加水印"
     case stitch = "长图拼接"
     case repairVideo = "视频去水印"
     case reverse = "视频倒放"
@@ -31,10 +33,11 @@ enum Tool: String, CaseIterable, Identifiable, Sendable {
     case trim = "音频裁剪"
 
     var id: Self { self }
+    var isDesign: Bool { self == .wallpaper || self == .watermark }
     var repairs: Bool { self == .repairImage || self == .repairVideo }
     var category: Category {
         switch self {
-        case .convert, .shrink, .privacy, .stitch, .repairImage: return .image
+        case .convert, .shrink, .privacy, .stitch, .repairImage, .wallpaper, .watermark: return .image
         case .audio, .trim: return .audio
         default: return .video
         }
@@ -42,9 +45,11 @@ enum Tool: String, CaseIterable, Identifiable, Sendable {
     var symbol: String {
         switch self {
         case .live: return "livephoto"
-        case .convert: return "photo.on.rectangle.angled"
+        case .convert: return "photo.artframe"
         case .shrink: return "arrow.down.right.and.arrow.up.left"
         case .privacy: return "lock.shield"
+        case .wallpaper: return "photo.on.rectangle.angled"
+        case .watermark: return "character.textbox"
         case .repairImage: return "eraser"
         case .repairVideo: return "wand.and.stars"
         case .stitch: return "rectangle.split.3x1"
@@ -64,6 +69,8 @@ enum Tool: String, CaseIterable, Identifiable, Sendable {
         case .convert: return "JPG、PNG、HEIC、TIFF"
         case .shrink: return "按 KB 或画质导出"
         case .privacy: return "移除定位与拍摄信息"
+        case .wallpaper: return "1 至 4 张照片，定制锁屏壁纸"
+        case .watermark: return "文字签名、平铺与透明度"
         case .repairImage: return "AI 自然修补、画笔与白字提取"
         case .repairVideo: return "AI 自然修补、白字与分段换位"
         case .stitch: return "横向或竖向排列"
@@ -82,6 +89,8 @@ enum Tool: String, CaseIterable, Identifiable, Sendable {
         (filter == .all || category == filter)
             && (term.isEmpty || (rawValue + hint + category.rawValue +
                 (self == .privacy ? "隐私GPS" : "") +
+                (self == .wallpaper ? "照片墙相框拼贴相纸胶片" : "") +
+                (self == .watermark ? "加字版权防盗字号" : "") +
                 (self == .live ? "Live Photo" : "")).localizedCaseInsensitiveContains(term))
     }
 }
@@ -110,6 +119,7 @@ struct Settings: Sendable {
     var gifEdge = 480
     var repairs: [RepairRegion] = []
     var aiRepair = false
+    var design = PhotoDesign()
 
     /// Keep only relative times in the history. No source URL or pixel masks are needed
     /// to review the exported file. Boxes over the same interval share one frame.
@@ -131,7 +141,7 @@ struct Settings: Sendable {
     init() {}
 
     init(tool: Tool, duration: Double) {
-        if tool == .repairImage { imageFormat = "png"; quality = 0.97 }
+        if tool == .repairImage || tool.isDesign { imageFormat = "png"; quality = 0.97 }
         if tool == .videozip { videoEdge = 1280 }
         if tool == .live { videoEdge = 1920 }
         end = min(duration, tool == .live ? 3 : (tool == .gif ? 5 : duration))
@@ -157,6 +167,7 @@ struct Settings: Sendable {
     }
 
     func validate(_ tool: Tool, duration: Double) throws {
+        if tool.isDesign { try design.validate(for: tool) }
         if tool.repairs {
             try RepairRegion.validate(repairs, duration: tool == .repairVideo ? duration : nil)
         }

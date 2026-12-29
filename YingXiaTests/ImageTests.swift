@@ -398,3 +398,93 @@ extension ImageTests {
         do { try await task.value; XCTFail("未响应取消") } catch is CancellationError { }
     }
 }
+
+extension ImageTests {
+    func testWallpaperRendersEveryPaperAndLayoutWithoutPreviewChrome() async throws {
+        let red = try still(width: 160, height: 100)
+        let blue = try still(width: 90, height: 170, blue: true)
+        let inputs = [red, blue, red, blue]
+        let original = try Data(contentsOf: red)
+        var cfg = Settings(tool: .wallpaper, duration: 0)
+        for i in 0..<4 {
+            cfg.design.paper = Paper.allCases[i]
+            cfg.design.backdrop = Backdrop.allCases[i % 3]
+            cfg.design.size = WallpaperSize.allCases[i % 3]
+            cfg.design.showDate = i > 0
+            cfg.design.caption = i > 0 ? "好天气 · 2026" : ""
+            let file = try await render(.wallpaper, Array(inputs.prefix(i+1)), cfg)
+            let output = try ImageEngine.Photo(file)
+            let (w, h) = cfg.design.pixels
+            XCTAssertEqual([output.width, output.height], [w, h])
+            XCTAssertEqual(file.pathExtension, "png")
+            let image = try output.decode(edge: 0)
+            let ctx = try ImageEngine.canvas(width: w, height: h, alpha: false)
+            ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+            let bytes = try XCTUnwrap(ctx.data).assumingMemoryBound(to: UInt8.self)
+            func value(_ x: Int, _ y: Int, _ c: Int) -> Int { Int(bytes[y * ctx.bytesPerRow + 4 * x + c]) }
+            for (j, slot) in cfg.design.slots(i+1).enumerated() {
+                let x = Int(slot.x * CGFloat(w)), y = Int(slot.y * CGFloat(h))
+                let c = j.isMultiple(of: 2) ? 0 : 2
+                XCTAssertGreaterThan(value(x, y, c), 210)
+                XCTAssertLessThan(value(x, y, 2-c), 60)
+            }
+            if i == 0 {
+                // The mock phone and clock may never get baked into the wallpaper.
+                for y in stride(from: 0, to: h/4, by: 7) {
+                    for x in stride(from: 0, to: w, by: 17) {
+                        if value(x, y, 0) < 208 { return XCTFail("检测到异常的顶部覆盖层") }
+                    }
+                }
+            }
+        }
+        XCTAssertEqual(try Data(contentsOf: red), original)
+        XCTAssertThrowsError(try DesignRenderer.render(.wallpaper, inputs: inputs + [red], design: cfg.design, proof: false))
+    }
+
+    func testWatermarkPlacementOpacityAndOrientation() async throws {
+        let url = try still(width: 512, height: 320, blue: true)
+        let bytes = try Data(contentsOf: url)
+        var options = Settings(tool: .watermark, duration: 0)
+        options.design.text = "   "
+        XCTAssertThrowsError(try options.validate(.watermark, duration: 0))
+        options.design.text = "映匣 · photo"
+        options.design.scale = 0.08
+        var peaks: [UInt8] = []
+        for mode in [MarkPlacement.right, .center, .tiled, .right] {
+            options.design.placement = mode
+            options.design.opacity = peaks.isEmpty ? 0.28 : 1
+            let output = try await render(.watermark, [url], options)
+            let image = try ImageEngine.Photo(output).decode(edge: 0)
+            let ctx = try ImageEngine.canvas(width: 512, height: 320, alpha: true)
+            ctx.draw(image, in: CGRect(x: 0, y: 0, width: 512, height: 320))
+            let pixels = try XCTUnwrap(ctx.data).assumingMemoryBound(to: UInt8.self)
+            var high: UInt8 = 0, left = 512, right = 0, top = 320, bottom = 0
+            for y in 0..<320 {
+                for x in 0..<512 {
+                    let red = pixels[y * ctx.bytesPerRow + 4 * x]
+                    if red < 24 { continue }
+                    high = max(red, high)
+                    left = min(left, x); right = max(right, x)
+                    top = min(top, y); bottom = max(bottom, y)
+                }
+            }
+            XCTAssertGreaterThan(high, 35)
+            peaks.append(high)
+            if mode == .tiled {
+                XCTAssertLessThan(top, 100)
+                XCTAssertGreaterThan(bottom, 240)
+            } else {
+                XCTAssertGreaterThan(top, 250)
+                if mode == .center { XCTAssertEqual((left + right)/2, 256, accuracy: 12) }
+                else { XCTAssertGreaterThan(left, 280); XCTAssertLessThan(right, 510) }
+            }
+        }
+        XCTAssertLessThan(peaks[0], peaks[3])
+        let rotated = try still(width: 96, height: 64, orientation: 6)
+        let result = try await render(.watermark, [rotated], options)
+        let photo = try ImageEngine.Photo(result)
+        XCTAssertEqual([photo.width, photo.height], [64, 96])
+        XCTAssertNil(photo.info[kCGImagePropertyGPSDictionary])
+        XCTAssertEqual(try Data(contentsOf: url), bytes)
+    }
+}

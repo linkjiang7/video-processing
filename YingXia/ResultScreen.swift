@@ -187,6 +187,8 @@ private struct SharePanel: UIViewControllerRepresentable {
 
 struct ResultScreen: View {
     let product: Product
+    var saveOnOpen = false
+    @State private var attemptedAlbumSave = false
     @State private var player: AVPlayer?
     @State private var motion: PHLivePhoto?
     @State private var showFiles = false
@@ -241,6 +243,10 @@ struct ResultScreen: View {
         .sheet(isPresented: $showShare) { SharePanel(files: product.files) }
         .quickLookPreview($quickLook)
         .task(id: product.id) {
+            if saveOnOpen && !attemptedAlbumSave && !saving && !saved {
+                attemptedAlbumSave = true
+                save()
+            }
             if tool == .live {
                 do { motion = try await LivePair.preview(product.files) }
                 catch { if !Task.isCancelled { problem = error.localizedDescription } }

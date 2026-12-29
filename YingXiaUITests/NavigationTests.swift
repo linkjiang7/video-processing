@@ -56,6 +56,44 @@ final class NavigationTests: XCTestCase {
     }
 
     @MainActor
+    func testWallpaperAndWatermarkEditorsExport() throws {
+        continueAfterFailure = false
+        for wall in [true, false] {
+            let app = XCUIApplication()
+            app.launchArguments = [wall ? "-verifyWallpaper" : "-verifyWatermark",
+                                   "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+            app.launch()
+            let proof = app.descendants(matching: .any).matching(identifier: "studio.proof").firstMatch
+            XCTAssertTrue(proof.waitForExistence(timeout: 60), app.debugDescription)
+            if wall {
+                let style = app.segmentedControls.buttons["奶油相纸"]
+                XCTAssertTrue(reveal(style, in: app), app.debugDescription)
+                style.tap()
+                app.segmentedControls.buttons["弥散氛围"].tap()
+                let date = app.buttons["studio.date"]
+                XCTAssertTrue(reveal(date, in: app), app.debugDescription)
+                date.tap()
+                XCTAssertTrue(reveal(proof, in: app), app.debugDescription)
+                capture("StudioWallProof")
+            } else {
+                let tiled = app.segmentedControls.buttons["全屏平铺"]
+                XCTAssertTrue(reveal(tiled, in: app), app.debugDescription)
+                tiled.tap()
+                app.segmentedControls.buttons["透明度与字号"].tap()
+                XCTAssertTrue(app.sliders.firstMatch.waitForExistence(timeout: 15), app.debugDescription)
+                capture("StudioMarkProof")
+            }
+            let save = app.buttons["studio.export"]
+            XCTAssertTrue(save.isEnabled, app.debugDescription)
+            save.tap()
+            XCTAssertTrue(app.navigationBars["处理完成"].waitForExistence(timeout: 90), app.debugDescription)
+            XCTAssertTrue(app.buttons["result.still"].waitForExistence(timeout: 30), app.debugDescription)
+            capture(wall ? "StudioWallFile" : "StudioMarkFile")
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testAIPreviewAndExportPhoto() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -181,7 +219,7 @@ final class NavigationTests: XCTestCase {
 
     @MainActor
     func testToolboxNavigationAndLiveImportMode() throws {
-        verifyTools(["视频转实况", "图片格式转换", "图片压缩", "清除 EXIF", "图片去水印", "长图拼接"])
+        verifyTools(["视频转实况", "图片格式转换", "图片压缩", "清除 EXIF", "图片去水印", "拍立得壁纸", "图片加水印", "长图拼接"])
     }
 
     @MainActor

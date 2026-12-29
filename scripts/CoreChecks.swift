@@ -94,11 +94,14 @@ enum CoreChecks {
     }
 
     static func main() throws {
-        precondition(Tool.allCases.count == 15)
+        precondition(Tool.allCases.count == 17)
         precondition(Tool.allCases.filter { $0.category == .video }.count == 8)
         precondition(Tool.allCases.filter { $0.matches("去水印", in: .all) } == [.repairImage, .repairVideo])
         try repairChecks()
         precondition(Tool.allCases.filter { $0.matches("隐私", in: .all) } == [.privacy])
+        precondition(Tool.allCases.filter { $0.matches("加水印", in: .all) } == [.watermark])
+        precondition(Tool.wallpaper.category == .image && Tool.watermark.category == .image)
+        precondition((1...4).allSatisfy { PhotoDesign().slots($0).count == $0 })
         precondition(Tool.allCases.filter { $0.matches("gif", in: .all) } == [.gif])
         precondition(clockString(59.999) == "01:00.00")
         precondition(clockString(0.159) == "00:00.16")
@@ -191,6 +194,6 @@ enum CoreChecks {
                                 targetMB: 1, originalVideoRate: 5_000_000)
             fatalError("Impossible target should be rejected")
         } catch is MediaError {}
-        print("OK: 15 tools, repair masks and time segments, \(cases) timing and range cases, format limits and compression retries")
+        print("OK: 17 tools, repair masks and time segments, \(cases) timing and range cases, format limits and compression retries")
     }
 }
