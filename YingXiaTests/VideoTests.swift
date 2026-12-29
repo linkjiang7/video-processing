@@ -343,6 +343,65 @@ extension VideoTests {
 }
 
 extension VideoTests {
+    func testMotionUsesOnlyUncoveredSourceAndPreservesOutside() throws {
+        typealias Pixel = SIMD4<UInt8>
+        let n = 64
+        var mask = [UInt8](repeating: 0, count: n * n)
+        for y in 24..<40 {
+            for x in 29..<32 { mask[y * n + x] = 255 }
+        }
+        func stripes(_ offset: Int, fill: Int) -> [Pixel] {
+            var pixels = [Pixel](repeating: .zero, count: n * n)
+            for y in 0..<n {
+                for x in 0..<n {
+                    let level = 100 + ((x + offset) * 37 + y * 11) % 101
+                    let v = UInt8(level + (mask[y * n + x] != 0 ? fill : 0))
+                    pixels[y * n + x] = Pixel(v, v, v, 255)
+                }
+            }
+            return pixels
+        }
+        let truth = stripes(4, fill: 0)
+        let before = stripes(4, fill: -30)
+        var repaired: [[Pixel]] = []
+        for fill in [-90, 40] {
+            let history = try XCTUnwrap(BackgroundHistory(mask: mask, side: n, validX: 0..<n, validY: 0..<n))
+            var old = stripes(0, fill: fill), next = before
+            try history.stabilize(&old, at: 0)
+            try history.stabilize(&next, at: 1.0 / 30)
+            for i in mask.indices {
+                if mask[i] == 0 { XCTAssertEqual(next[i], before[i]) }
+                else { XCTAssertLessThan(abs(Int(next[i].x) - Int(truth[i].x)), 12) }
+            }
+            repaired.append(next)
+        }
+        XCTAssertEqual(repaired[0], repaired[1])
+    }
+
+    func testMotionStopsAtCutsTimeGapsAndDuplicateFrames() throws {
+        typealias Pixel = SIMD4<UInt8>
+        let n = 48
+        var mask = [UInt8](repeating: 0, count: n * n)
+        let target = 24 * n + 24
+        mask[target] = 255
+        let history = try XCTUnwrap(BackgroundHistory(mask: mask, side: n, validX: 0..<n, validY: 0..<n))
+        func frame(_ level: UInt8, _ estimate: UInt8, _ time: Double) throws -> UInt8 {
+            var image = [Pixel](repeating: Pixel(level, level, level, 255), count: n * n)
+            image[target] = Pixel(estimate, estimate, estimate, 255)
+            try history.stabilize(&image, at: time)
+            return image[target].x
+        }
+        XCTAssertEqual(try frame(90, 90, 0), 90)
+        XCTAssertEqual(try frame(90, 94, 0.04), 90)
+        XCTAssertEqual(try frame(211, 213, 0.08), 213)
+        XCTAssertEqual(try frame(211, 217, 0.56), 217)
+        XCTAssertEqual(try frame(211, 215, 0.56), 215)
+        XCTAssertEqual(try frame(211, 212, 0.1), 212)
+        history.reset()
+        XCTAssertEqual(try frame(211, 216, 0.14), 216)
+        XCTAssertNil(BackgroundHistory(mask: mask, side: n, validX: 0..<9, validY: 0..<9))
+    }
+
     func testAIVideoPreservesAudioAndResetsOnSceneCut() async throws {
         let input = try await VideoFixture.make(in: makeFolder(), sound: true, whiteLetters: true)
         let original = try Data(contentsOf: input)

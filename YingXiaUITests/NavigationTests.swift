@@ -161,6 +161,16 @@ final class NavigationTests: XCTestCase {
         let status = app.descendants(matching: .any).matching(identifier: "repair.coverage").firstMatch
         XCTAssertTrue(status.waitForExistence(timeout: 60), app.debugDescription)
         XCTAssertTrue(status.label.contains("白字占框内"), status.label)
+        let detected = status.label
+        let wider = app.segmentedControls.buttons["外扩 1"].firstMatch
+        XCTAssertTrue(reveal(wider, in: app), app.debugDescription)
+        wider.tap()
+        XCTAssertTrue(wider.isSelected)
+        XCTAssertNotEqual(status.label, detected)
+        let restore = app.segmentedControls.buttons["原范围"].firstMatch
+        restore.tap()
+        XCTAssertTrue(restore.isSelected)
+        XCTAssertEqual(status.label, detected)
         capture(shot)
         exportRepair(in: app, captureAs: shot + "Export")
     }

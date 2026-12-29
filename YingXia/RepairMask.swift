@@ -10,6 +10,60 @@ struct WhiteStencil: Equatable, Sendable {
     let height: Int
     let rows: [[Range<Int>]]
     let percent: Int
+    private(set) var margin: Int = 0
+    // Preserve the detector's exact runs so changing the control is reversible.
+    // Undo states share the immutable rows through Array's copy-on-write storage.
+    private(set) var detected: [[Range<Int>]]?
+
+    func adjusted(by amount: Int) throws -> Self {
+        guard (-1...2).contains(amount) else { throw MediaError("请选择有效的白字边缘。") }
+        if amount == margin { return self }
+        try Self.check(width, height)
+        let source = detected ?? rows
+        let stride = width + 1
+        var sums = [Int](repeating: 0, count: stride * (height + 1))
+        for y in 0..<height {
+            if y % 64 == 0 { try Task.checkCancellation() }
+            var row = 0
+            var current = 0
+            for x in 0..<width {
+                while current < source[y].count && source[y][current].upperBound <= x { current += 1 }
+                if current < source[y].count && source[y][current].contains(x) { row += 1 }
+                sums[(y + 1) * stride + x + 1] = sums[y * stride + x + 1] + row
+            }
+        }
+        var lines = [[Range<Int>]](repeating: [], count: height)
+        var area = 0
+        let radius = abs(amount)
+        for y in 0..<height {
+            if y % 64 == 0 { try Task.checkCancellation() }
+            let top = max(0, y - radius) * stride
+            let bottom = min(height, y + radius + 1) * stride
+            var start: Int?
+            for x in 0..<width {
+                let l = max(0, x - radius), r = min(width, x + radius + 1)
+                let count = sums[bottom + r] + sums[top + l] - sums[bottom + l] - sums[top + r]
+                let selected = amount < 0 ? count == 9 : count > 0
+                if selected {
+                    area += 1
+                    if start == nil { start = x }
+                } else if let left = start {
+                    lines[y].append(left..<x)
+                    start = nil
+                }
+            }
+            if let start { lines[y].append(start..<width) }
+        }
+        guard area > 0 else { throw MediaError("收窄后没有笔画，已保留当前范围。") }
+        let n = width * height
+        guard area * 100 <= n * 62 else {
+            throw MediaError("扩展范围过大，已保留当前范围。请减少扩展或改用整框。")
+        }
+        var result = Self(width: width, height: height, rows: lines, percent: (area * 100 + n / 2) / n)
+        result.margin = amount
+        if amount != 0 { result.detected = source }
+        return result
+    }
 
     static func check(_ w: Int, _ h: Int) throws {
         guard w >= 8, h >= 8 else { throw MediaError("选框太小，请在白字周围留几像素。") }

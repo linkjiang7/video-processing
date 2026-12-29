@@ -120,6 +120,7 @@ final class NaturalRepair {
         let stencil: [UInt8]
         let probes: [Int]
         let guide: StrokeGuide
+        let background: BackgroundHistory?
 
         init(_ spans: [RepairMask.Span], mask: RepairMask, left: Int, top: Int,
              right: Int, bottom: Int) throws {
@@ -177,6 +178,8 @@ final class NaturalRepair {
             }
             self.guide = try StrokeGuide(mask: holes, side: n, validX: visible(ox, mask.width),
                                          validY: visible(oy, mask.height))
+            self.background = BackgroundHistory(mask: holes, side: n, validX: visible(ox, mask.width),
+                                                validY: visible(oy, mask.height))
             self.probes = points
             self.extent = size
             self.side = n
@@ -404,6 +407,10 @@ final class NaturalRepair {
         // The motion reference is always an inference, never a recursive blend.
         if !reuse, let time { history[index] = History(frame: values, time: time) }
         try w.guide.refine(&values, propagated: reuse)
+        if let time, let background = w.background {
+            if prior == nil { background.reset() }
+            try background.stabilize(&values, at: time)
+        }
         return values
     }
 

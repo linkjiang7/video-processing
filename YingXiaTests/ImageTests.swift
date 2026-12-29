@@ -413,6 +413,24 @@ extension ImageTests {
         XCTAssertEqual(calls, 4)
     }
 
+    func testWhiteStrokeMarginsAreAbsoluteBoundedAndReversible() throws {
+        var rows = [[Range<Int>]](repeating: [], count: 16)
+        for y in 5..<11 { rows[y] = [0..<4, 11..<14] }
+        let base = WhiteStencil(width: 16, height: 16, rows: rows, percent: 16)
+        let wide = try base.adjusted(by: 2)
+        XCTAssertEqual(wide.rows[4], [0..<6, 9..<16])
+        let narrow = try wide.adjusted(by: -1)
+        XCTAssertEqual(narrow.rows[7], [1..<3, 12..<13])
+        XCTAssertTrue(narrow.rows[5].isEmpty)
+        XCTAssertEqual(try narrow.adjusted(by: 0), base)
+        XCTAssertEqual(try narrow.adjusted(by: 1), try base.adjusted(by: 1))
+        XCTAssertThrowsError(try wide.adjusted(by: -2))
+        let thin = WhiteStencil(width: 16, height: 16, rows: Array(repeating: [6..<7], count: 16), percent: 6)
+        XCTAssertThrowsError(try thin.adjusted(by: -1))
+        let heavy = WhiteStencil(width: 16, height: 16, rows: Array(repeating: [4..<12], count: 16), percent: 50)
+        XCTAssertThrowsError(try heavy.adjusted(by: 2))
+    }
+
     func testAIStrokeGuideRebuildsThinGapsAndRejectsMirroredBorders() throws {
         typealias Pixel = NaturalRepair.Pixel
         let background = Pixel(72, 114, 142, 255)

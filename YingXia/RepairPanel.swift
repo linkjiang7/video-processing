@@ -306,11 +306,24 @@ struct RepairPanel: View {
                         .accessibilityIdentifier("repair.white")
                 }
             }
-            if let whiteWarning, region.needsInk {
+            if let ink = region.ink {
+                Picker("白字边缘（像素）", selection: Binding(
+                    get: { ink.margin },
+                    set: { adjustInk(region, by: $0) }
+                )) {
+                    Text("收窄 1").tag(-1)
+                    Text("原范围").tag(0)
+                    Text("外扩 1").tag(1)
+                    Text("外扩 2").tag(2)
+                }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("repair.margin")
+            }
+            if let whiteWarning, region.needsInk || region.ink != nil {
                 Text(whiteWarning).foregroundStyle(.orange)
             } else if region.ink != nil {
-                Text(video ? "绿色覆盖选中的字迹。调整位置或时间后请重新提取。"
-                     : "绿色覆盖选中的字迹。请检查是否误选白色物体，调整选框后需重新提取。").foregroundStyle(.secondary)
+                Text("绿色为选区。残留白边可外扩 1–2 像素，误选背景可收窄。移动选框后请重新提取。")
+                    .foregroundStyle(.secondary)
             } else if region.needsInk && sampling == nil {
                 Text("请重新提取，或改用整框修补。").foregroundStyle(.secondary)
             } else {
@@ -320,6 +333,18 @@ struct RepairPanel: View {
         }
         .padding(10)
         .background(Color.mint.opacity(0.09), in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    private func adjustInk(_ region: RepairRegion, by amount: Int) {
+        guard let ink = region.ink, ink.margin != amount, sampling == nil else { return }
+        do {
+            var current = region
+            current.ink = try ink.adjusted(by: amount)
+            if video && !current.active(at: time) { seek((current.start * rate).rounded()) }
+            finish(current)
+        } catch {
+            whiteWarning = (error as? MediaError)?.message ?? "无法调整笔画，请重新提取白字。"
+        }
     }
 
     private func useBox(_ region: RepairRegion) {
