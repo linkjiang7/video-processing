@@ -394,6 +394,21 @@ extension ImageTests {
         XCTAssertEqual(try Data(contentsOf: input), original)
     }
 
+    func testAIProtectsFlatCornersWithoutClippingTexture() throws {
+        typealias Pixel = NaturalRepair.Pixel
+        let flat = Pixel(129, 83, 39, 255)
+        let mark = Pixel(255, 255, 255, 255)
+        var colors = [Pixel](repeating: flat, count: 65)
+        colors[0] = mark
+        let samples = Array(1...64)
+        let field = try XCTUnwrap(NaturalRepair.FlatField(context: colors, samples: samples))
+        XCTAssertEqual(field.constrain(mark), Pixel(131, 85, 41, 255))
+        XCTAssertEqual(field.constrain(Pixel(130, 82, 38, 255)), Pixel(130, 82, 38, 255))
+        XCTAssertNil(NaturalRepair.FlatField(context: colors, samples: [1, 2, 3]))
+        colors[32] = Pixel(35, 217, 36, 255)
+        XCTAssertNil(NaturalRepair.FlatField(context: colors, samples: samples))
+    }
+
     func testAIRejectsFullMaskAndHonorsCancellation() async throws {
         let image = try ImageEngine.Photo(still()).decode(edge: 0)
         let h = RepairRegion(rect: CGRect(x: 0, y: 0, width: 0.5, height: 1))

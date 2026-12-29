@@ -190,6 +190,40 @@ final class NaturalRepair {
         return best
     }
 
+    /// A model may invent a bright detail near a frame corner. Only limit
+    /// outliers when the real surrounding samples are consistently flat.
+    /// A color transition (including a stroke between letters) opts out.
+    struct FlatField {
+        let low: Pixel
+        let high: Pixel
+
+        init?(context: [Pixel], samples: [Int]) {
+            guard samples.count >= 32 else { return nil }
+            var lo = Pixel(repeating: 255)
+            var hi = Pixel(repeating: 0)
+            for index in samples {
+                let p = context[index]
+                for c in 0..<3 {
+                    lo[c] = min(lo[c], p[c])
+                    hi[c] = max(hi[c], p[c])
+                    if Int(hi[c]) - Int(lo[c]) > 12 { return nil }
+                }
+            }
+            for c in 0..<3 {
+                lo[c] = UInt8(clamping: Int(lo[c]) - 2)
+                hi[c] = UInt8(clamping: Int(hi[c]) + 2)
+            }
+            low = lo
+            high = hi
+        }
+
+        func constrain(_ estimate: Pixel) -> Pixel {
+            var p = estimate
+            for c in 0..<3 { p[c] = min(high[c], max(low[c], p[c])) }
+            return p
+        }
+    }
+
     private func paint(_ index: Int, time: Double?, read: (Int, Int) -> Pixel) throws -> [Pixel] {
         let w = windows[index], n = w.side
         var values = [Pixel](repeating: Pixel(0, 0, 0, 255), count: n * n)
@@ -240,6 +274,11 @@ final class NaturalRepair {
                 if diff < 24 {
                     for c in 0..<3 { values[i][c] = UInt8((Int(a[c]) + Int(b[c]) * 2 + 1) / 3) }
                 }
+            }
+        }
+        if let flat = FlatField(context: values, samples: w.probes) {
+            for i in w.stencil.indices where w.stencil[i] != 0 {
+                values[i] = flat.constrain(values[i])
             }
         }
         if !reuse, let time { history[index] = History(frame: values, time: time) }
