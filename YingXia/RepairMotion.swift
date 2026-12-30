@@ -104,7 +104,8 @@ final class BackgroundHistory {
             return result
         }
         var best = cost(0, 0)
-        guard best.error > 0.85 && best.error < 44 else { return best }
+        guard best.error > 0.85 else { return best }
+        let initial = best
         for step in (best.error > 10 ? [4, 2, 1] : [2, 1]) {
             let x = best.dx, y = best.dy
             for v in -2...2 {
@@ -114,7 +115,9 @@ final class BackgroundHistory {
                 }
             }
         }
-        return best
+        // Fine, high-contrast patterns can look like a scene change before
+        // alignment. Accept these only with strong evidence after translation.
+        return initial.error >= 44 && best.error > 4 ? initial : best
     }
 
     private func meanAbs(_ v: Color) -> Float {
