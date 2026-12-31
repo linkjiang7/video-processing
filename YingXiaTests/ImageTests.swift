@@ -465,6 +465,46 @@ extension ImageTests {
         XCTAssertNil(NaturalRepair.FlatField(context: colors, samples: samples))
     }
 
+    func testRepeatedTextureRepairsOpaquePatternAndKeepsGapsAndAlpha() throws {
+        let w = 224, h = 160
+        let row = w * 4 + 12
+        let region = RepairRegion(rect: CGRect(x: 0.375, y: 0.40, width: 0.25, height: 0.10))
+        let mask = try RepairMask(width: w, height: h, regions: [region])
+        var ground = [UInt8](repeating: 197, count: h * row)
+        var selected: [Int] = []
+        for y in 0..<h {
+            for x in 0..<w {
+                let offset = y*row + x*4
+                let value: UInt8 = ((x/8 + y/8) % 2 == 0) ? 42 : 206
+                ground[offset+3] = 255
+                for c in 0..<3 {
+                    ground[offset+c] = value + UInt8(c*5)
+                    if mask.selected[y*w+x] != 0 { selected.append(offset+c) }
+                }
+            }
+        }
+        func refined(_ input: [UInt8]) throws -> [UInt8] {
+            var pixels = input
+            try pixels.withUnsafeMutableBufferPointer { buffer in
+                try RepairTexture.refine(buffer.baseAddress!, row: row, alpha: true, mask: mask)
+            }
+            return pixels
+        }
+        var flat = ground
+        for i in selected { flat[i] = 128 }
+        let output = try refined(flat)
+        let editable = Set(selected)
+        let drift = output.indices.first { !editable.contains($0) && output[$0] != flat[$0] }
+        XCTAssertNil(drift, "only marked colors may change, including padded rows")
+        let error = selected.reduce(0) { $0 + abs(Int(output[$1]) - Int(ground[$1])) }
+        XCTAssertLessThan(error, 22 * selected.count)
+        var translucent = flat
+        translucent[72*row + 81*4 + 3] = 127
+        XCTAssertEqual(try refined(translucent), translucent)
+        let blank = [UInt8](repeating: 255, count: h*row)
+        XCTAssertEqual(try refined(blank), blank)
+    }
+
     func testAIRejectsFullMaskAndHonorsCancellation() async throws {
         let image = try ImageEngine.Photo(still()).decode(edge: 0)
         let h = RepairRegion(rect: CGRect(x: 0, y: 0, width: 0.5, height: 1))

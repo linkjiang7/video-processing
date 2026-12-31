@@ -95,7 +95,9 @@ enum RepairPixels {
         }
         if ai {
             let natural = try NaturalRepair(mask: mask, memo: memo)
-            try natural.renderRGBA(bytes.assumingMemoryBound(to: UInt8.self), row: row, alpha: alpha)
+            let base = bytes.assumingMemoryBound(to: UInt8.self)
+            try natural.renderRGBA(base, row: row, alpha: alpha)
+            try RepairTexture.refine(base, row: row, alpha: alpha, mask: mask)
         }
         guard let result = surface.makeImage() else { throw MediaError("无法生成修补后的图片。") }
         return result
