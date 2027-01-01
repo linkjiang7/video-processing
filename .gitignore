@@ -39,6 +39,8 @@ local.properties
 # Offline Web dependencies, bundles and generated test media
 node_modules/
 /portable/offline.html
+/portable/offline-ai.html
+/portable/models/
 /portable/testworker.html
 /portable/scan.html
 /portable/exports/

@@ -1,16 +1,12 @@
-# 映匣 · 安卓离线版 1.3.0 试用版
+# 映匣 · 安卓离线版 1.3.0 RC2
 
-**[下载 1.3.0 安卓影像工具 APK](https://github.com/linkjiang7/video-processing/releases/download/all-v1.3.0-rc.1/YingXia-Android.apk)** · [新版说明与校验](https://github.com/linkjiang7/video-processing/releases/tag/all-v1.3.0-rc.1)
+**[下载 1.3.0 安卓影像工具 APK](https://github.com/linkjiang7/video-processing/releases/download/all-v1.3.0-rc.2/YingXia-Android.apk)** · [新版说明与校验](https://github.com/linkjiang7/video-processing/releases/tag/all-v1.3.0-rc.2)
 
-共 17 项工具，新增[拍立得壁纸和图片加水印](../docs/studio.md)。[图片和视频去水印](../docs/repair.md)提供快速修补、提取白字和撤销。图片可用画笔，视频可手动分段换位。AI 自然修补请使用 iOS 或 Windows 本机窗口。
+共 17 项工具，新增[拍立得壁纸和图片加水印](../docs/studio.md)。[图片和视频去水印](../docs/repair.md)提供快速修补、提取白字和撤销。图片可用画笔，视频可手动分段换位。导入图片或短视频后开启「AI 自然修补」。提取白字后可外扩 1 或 2 像素覆盖残边，或收窄 1 像素保护背景。模型已经装在 APK 内，无需下载。不透明照片上的砖缝、网孔等重复图案会参考周围能看清的纹理。AI 图片上限 2400 万像素，AI 视频限 30 秒、900 帧以内，输出最长边 1920 像素。先用 2 至 3 秒试效果。
 
-Android 14 模拟器已用同一证书从 1.2.0 覆盖安装，实测系统文件选择器导入四张图、导出 1440 × 3120 壁纸和 800 × 560 平铺文字水印，并从下载目录读回。新版尚未在 iQOO 13 真机复测。
+Android 14 模拟器上已用原签名从 1.3.0 RC1 升级至 10301。实测 AI 图片和视频预览、另存文件、读回 PNG 和 60 帧有声视频。新版尚未在 iQOO 13 真机复测。[测试范围与旧版真机记录](TESTS.md) · [试用素材和成品](https://github.com/linkjiang7/video-processing/releases/download/all-v1.3.0-rc.2/YingXia-Studio-Samples.zip)
 
-下方二维码和真机测试对应旧版 1.1.3。
-
-**[下载 APK](https://github.com/linkjiang7/video-processing/releases/download/all-v1.1.3/YingXia-Android.apk)**　·　[查看真机测试结果](TESTS.md)　·　[下载六份合成素材](https://github.com/linkjiang7/video-processing/releases/download/all-v1.1.3/YingXia-Android-Samples.zip)
-
-<img src="../docs/android-download.png" width="196" alt="扫描此二维码，从本项目 GitHub 发布页直接下载 APK">
+<img src="../docs/studio-android-qr.png" width="196" alt="扫码下载 1.3.0 RC2 安卓 APK">
 
 ## 在 iQOO 或其他安卓手机上安装
 
@@ -25,7 +21,7 @@ Android 14 模拟器已用同一证书从 1.2.0 覆盖安装，实测系统文�
 
 选择一段视频，设定最长 3 秒的片段并选好封面，点「制作实况」。完成后可以预览，点「打包下载」得到 ZIP。将 ZIP 原样传到 iPhone 的「文件」并解压，在 iPhone 版映匣中选择「导入已有配对」，同时选中配套的 JPG 和 MOV，点「验证与预览」后保存。可先用 [iQOO 13 导出的横屏和竖屏样片](../docs/live-transfer.md)试一次。
 
-配对文件以 iPhone 实况照片为目标，暂未验证 iQOO 相册是否会将配对文件直接识别成一张动态照片。请保留两份文件和原始文件名，也不要清除实况封面的 EXIF。试用版的其他 14 项工具与[单文件离线版](../portable/)共用处理代码。
+配对文件以 iPhone 实况照片为目标，暂未验证 iQOO 相册是否会将配对文件直接识别成一张动态照片。请保留两份文件和原始文件名，也不要清除实况封面的 EXIF。安卓和[单文件离线版](../portable/)共用编辑器。AI 推理部分由安卓原生运行库完成。
 
 ## 文件与权限
 
@@ -34,15 +30,15 @@ APK 未申请联网和全盘存储权限。通过系统文档选择器打开选�
 | 核对项 | 值 |
 | --- | --- |
 | 应用标识 | `cn.yingxia.offline` |
-| 试用版 | 1.3.0（10300） |
-| 试用版 APK SHA-256 | `4abeb0fdcf691d1e79158260e1b3ae5d24e5c22af1812f4869d8553f18d47d4d` |
+| 试用版 | 1.3.0 RC2（10301） |
+| 试用版 APK SHA-256 | `3680bb3e1a742f2e82413b5ee5b448bc86f4ffd9e1bdcaf35fd2deafbdae4746` |
 | 旧版 | 1.1.3（10103） |
 | 旧版 APK SHA-256 | `3340f3f953b5c612a3973a2f9fdc917a8ce6db22d7cd287c926fcc881aebe4d8` |
 | 签名证书 SHA-256 | `5daae96e3409b5d2d197b05255b678b2cf20652765710591f304ecfc43c732c2` |
 
 ## 从源码构建
 
-先按[网页构建说明](../portable/#构建)生成 `portable/offline.html`。在 Windows 上使用 PowerShell 7 和 JDK 17，按下表准备工具目录。下例以仓库根目录下的 `toolchain` 为例。
+先按[网页构建说明](../portable/#构建)生成 `portable/offline.html`，并安装其中列出的三个 Python 模型构建依赖。APK 使用精简页面和单独的模型。在 Windows 上使用 PowerShell 7 和 JDK 17，按下表准备工具目录。下例以仓库根目录下的 `toolchain` 为例。
 
 | 目录 | 内容 |
 | --- | --- |
@@ -51,6 +47,8 @@ APK 未申请联网和全盘存储权限。通过系统文档选择器打开选�
 | `toolchain/android-35/android.jar` | Android SDK Platform 35 |
 
 ```powershell
+py -3.13 -X utf8 scripts/prepare-portable.py --android
+py -3.13 -X utf8 scripts/prepare-portable.py --android --check
 pwsh -NoProfile -File .\android\build.ps1 -ToolRoot .\toolchain
 ```
 

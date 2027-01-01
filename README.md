@@ -1,18 +1,18 @@
 # 视频处理
 
-**映匣** 是一款中文媒体工具箱，提供安卓、Windows、iPhone / iPad 和单文件网页四种版本。1.3.0 试用版共 17 项工具，新增拍立得壁纸、图片加水印，iPhone、iPad 和 Windows 本机窗口支持 AI 去水印。素材在本机处理。Windows 版还可以手动开启手机局域网连接。
+**映匣** 是一款中文媒体工具箱，提供安卓、Windows、iPhone / iPad 和单文件网页四种版本。1.3.0 试用版共 17 项工具，包含拍立得壁纸和图片加水印。iPhone、iPad、Windows 本机窗口、安卓 APK 和单文件 AI 网页都能在本机修补图片与视频。素材在本机处理。Windows 版还可以手动开启手机局域网连接。
 
-## 影像工具试用版 1.3.0 RC1
+## 影像工具试用版 1.3.0 RC2
 
-**[Windows 便携版](https://github.com/linkjiang7/video-processing/releases/download/all-v1.3.0-rc.1/YingXia-Windows-x64.zip) · [安卓 APK](https://github.com/linkjiang7/video-processing/releases/download/all-v1.3.0-rc.1/YingXia-Android.apk) · [iPhone 未签名 IPA](https://github.com/linkjiang7/video-processing/releases/download/all-v1.3.0-rc.1/YingXia-iOS-unsigned.ipa) · [单文件网页](https://github.com/linkjiang7/video-processing/releases/download/all-v1.3.0-rc.1/YingXia-Offline.html)**
+**[Windows 便携版](https://github.com/linkjiang7/video-processing/releases/download/all-v1.3.0-rc.2/YingXia-Windows-x64.zip) · [安卓 APK](https://github.com/linkjiang7/video-processing/releases/download/all-v1.3.0-rc.2/YingXia-Android.apk) · [iPhone 未签名 IPA](https://github.com/linkjiang7/video-processing/releases/download/all-v1.3.0-rc.2/YingXia-iOS-unsigned.ipa) · [离线 AI 网页](https://github.com/linkjiang7/video-processing/releases/download/all-v1.3.0-rc.2/YingXia-Offline-AI.html) · [精简网页](https://github.com/linkjiang7/video-processing/releases/download/all-v1.3.0-rc.2/YingXia-Offline.html)**
 
-[下载试用样片和成品](https://github.com/linkjiang7/video-processing/releases/download/all-v1.3.0-rc.1/YingXia-Studio-Samples.zip) · [版本说明与校验文件](https://github.com/linkjiang7/video-processing/releases/tag/all-v1.3.0-rc.1) · [试用版验收记录](https://github.com/linkjiang7/video-processing/releases/download/all-v1.3.0-rc.1/YingXia-Checks.md)
+[下载试用样片和成品](https://github.com/linkjiang7/video-processing/releases/download/all-v1.3.0-rc.2/YingXia-Studio-Samples.zip) · [版本说明与校验文件](https://github.com/linkjiang7/video-processing/releases/tag/all-v1.3.0-rc.2) · [试用版验收记录](https://github.com/linkjiang7/video-processing/releases/download/all-v1.3.0-rc.2/YingXia-Checks.md)
 
-[查看新功能和处理步骤](docs/studio.md) · [下载离线使用指南](https://github.com/linkjiang7/video-processing/releases/download/all-v1.3.0-rc.1/YingXia-Guide.html) · [上一个去水印试用版](https://github.com/linkjiang7/video-processing/releases/tag/all-v1.2.0-rc.2)
+[查看新功能和处理步骤](docs/studio.md) · [下载离线使用指南](https://github.com/linkjiang7/video-processing/releases/download/all-v1.3.0-rc.2/YingXia-Guide.html) · [上一个试用版 RC1](https://github.com/linkjiang7/video-processing/releases/tag/all-v1.3.0-rc.1)
 
 | 想做什么 | 在映匣里怎么做 |
 | --- | --- |
-| 去掉画面中的白字 | 框紧文字，点「提取白字」。检查绿色选区后选择「AI 自然修补」或快速模式。安卓和离线网页提供快速模式 |
+| 去掉画面中的白字 | 框紧文字，点「提取白字」。检查绿色选区后选择「AI 自然修补」或快速模式。漏掉白边可试「外扩 1」，误选可试「收窄 1」 |
 | 拼一张锁屏壁纸 | 选 1 至 4 张图，调相纸、背景、配字和日期。手机外框和时钟仅用于预览 |
 | 加上自己的署名 | 打开「图片加水印」，输入文字，选右下角、全屏平铺或底部居中，再调字号、颜色和不透明度 |
 
@@ -22,7 +22,9 @@
   <img src="docs/studio-mark.png" alt="图片加水印" width="27%">
 </p>
 
-先解压示例包，打开 `同帧对照.html`，拖动分界线比较实际处理结果。试着在「图片去水印」打开 `对照/photo-input.png`，框住小字后点「提取白字」。确认绿色没有覆盖想保留的背景，再点「前后对比」或 iPhone 的「修补预览」。图片也可用画笔涂抹。
+安卓和 AI 网页版建议先试 2 至 3 秒的短片。AI 处理上限为 2400 万像素的图片或 30 秒、900 帧以内的视频，修补范围过大时需要缩小选区。精简网页和 Windows 手机连接保留快速模式。
+
+先解压示例包，打开 `同帧对照.html`，在「图片」中选「金属网孔」，左侧切换「上一版 AI」，放大看纹理。再到「视频」中选「斜纹与切镜」，拖动分界线比较新旧 AI 在切镜前后的画面。试着在「图片去水印」打开 `对照/photo-input.png`，框住小字后点「提取白字」。确认绿色没有覆盖想保留的背景，再点「前后对比」或 iPhone 的「修补预览」。图片也可用画笔涂抹。
 
 如果视频里的角标改变了位置，在换位的第一帧点「从当前帧换位置」。每段的位置、时间和白字范围可以分别调整。支持撤销和重做。复杂纹理可能留痕，持续移动的角标需要手动分段。请仅处理自有或获授权的素材。
 

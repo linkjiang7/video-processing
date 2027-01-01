@@ -62,6 +62,30 @@ def run(pw,url,folder,offline,touch):
         s=sel('[data-geom='+k+']');s.fill(str(v));s.press('Tab')
         p.wait_for_timeout(80)
     def zones(n):assert p.locator('[data-zone]').count()==n,(n,sel('#repair-settings').inner_text(),sel('#toast').text_content())
+    def adjust_edges(video):
+        def choose(amount):
+            button='[data-wm=margin][data-px="'+str(amount)+'"]'
+            click(button)
+            assert sel(button).get_attribute('aria-pressed')=='true'
+            assert p.locator('.rx-edges [aria-pressed=true]').count()==1
+            width()
+        def label():return sel('.rx-mode strong').inner_text()
+        before=label()
+        choose(1)
+        wider=label()
+        assert wider!=before
+        choose(2)
+        assert wider!=label()
+        choose(-1)
+        assert label() not in (before,wider)
+        choose(0)
+        assert label()==before
+        act('undo');assert label()!=before
+        act('redo');assert label()==before
+        choose(1)
+        assert label()==wider
+        shot('video-edge' if video else 'photo-edge')
+        print('video' if video else 'photo','mask adjustments, reset, undo and redo passed',flush=True)
     def width():
         assert p.evaluate("document.querySelector('#main').scrollWidth<=document.querySelector('#main').clientWidth+1")
         assert p.evaluate("['.inputpanel','.settingpanel','.rx-toolbar'].every(s=>document.querySelector(s).scrollWidth<=document.querySelector(s).clientWidth+1)")
@@ -98,6 +122,7 @@ def run(pw,url,folder,offline,touch):
         assert '已选白字' in sel('.rx-mode strong').inner_text(),sel('.rx-note').inner_text()
         assert not p.locator('[data-geom=start]').count()
         width();shot('photo-white')
+        adjust_edges(False)
         click('.rx-exact summary')
         edit('x',59)
         assert sel('[data-do=run]').is_disabled() and sel('[data-wm=compare]').is_disabled()
@@ -155,6 +180,7 @@ def run(pw,url,folder,offline,touch):
         assert '已选白字' in sel('.rx-mode strong').inner_text(),sel('.rx-note').text_content()
         assert sel('[data-do=run]').is_enabled()
         width();shot('white')
+        adjust_edges(True)
         edit('end',1.3)
         assert sel('[data-do=run]').is_disabled()
         assert sel('[data-wm=compare]').is_disabled()

@@ -1,8 +1,8 @@
 # 映匣 · Windows 便携版
 
-[下载 1.3.0 影像工具试用版 ZIP](https://github.com/linkjiang7/video-processing/releases/download/all-v1.3.0-rc.1/YingXia-Windows-x64.zip) · [新版说明与校验](https://github.com/linkjiang7/video-processing/releases/tag/all-v1.3.0-rc.1)
+[下载 1.3.0 RC2 影像工具试用版 ZIP](https://github.com/linkjiang7/video-processing/releases/download/all-v1.3.0-rc.2/YingXia-Windows-x64.zip) · [新版说明与校验](https://github.com/linkjiang7/video-processing/releases/tag/all-v1.3.0-rc.2)
 
-1.3.0 支持[本机 AI 去水印、拍立得壁纸和图片加水印](../docs/studio.md)。在映匣电脑窗口打开 AI，手机局域网界面仍使用快速修补。下方旧版本下载保留原有 13 项工具。
+1.3.0 支持[本机 AI 去水印、拍立得壁纸和图片加水印](../docs/studio.md)。在映匣电脑窗口打开 AI，手机局域网界面仍使用快速修补。RC2 支持收窄或外扩白字笔画。修补照片时，会在不透明的小选区周围搜索相同的图案，参考未被遮挡的线条来补齐砖缝、孔洞等纹理。处理视频中的小选区时，程序会在最近六帧搜索可能露出的真实背景，切镜或换位时重新计算。可用[同帧对照样片](https://github.com/linkjiang7/video-processing/releases/download/all-v1.3.0-rc.2/YingXia-Studio-Samples.zip)比较新旧效果。下方旧版本下载保留原有 13 项工具。
 
 **[下载 Windows x64 便携版](https://github.com/linkjiang7/video-processing/releases/download/windows-v1.1.0/YingXia-Windows-x64.zip)** · [下载离线使用说明](https://github.com/linkjiang7/video-processing/releases/download/windows-v1.1.0/YingXia-Windows-Guide.html) · [版本、校验值与源码](https://github.com/linkjiang7/video-processing/releases/tag/windows-v1.1.0)
 
@@ -12,7 +12,7 @@ Windows 10 / 11 x64，在本机处理视频、图片和音频。便携包包含 
 2. 打开解压后的「映匣」文件夹，双击 **映匣.exe**。请让 `_internal`、`bin`、`models` 和 EXE 保持在同一目录。
 3. 选择工具，拖入素材或点击选择文件。导出结果默认放在程序旁的「导出」文件夹，重名自动编号。可在工具页更改位置。更新版本前请保留自己的导出文件。
 
-程序未使用 Windows 发布者证书签名。请从本仓库下载，保留系统防护。可在 PowerShell 中运行 `Get-FileHash .\YingXia-Windows-x64.zip`，与[校验清单](https://github.com/linkjiang7/video-processing/releases/download/all-v1.3.0-rc.1/SHA256SUMS.txt)对照。如启动时报缺少 WebView2，可查看[微软提供的运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。
+程序未使用 Windows 发布者证书签名。请从本仓库下载，保留系统防护。可在 PowerShell 中运行 `Get-FileHash .\YingXia-Windows-x64.zip`，与[校验清单](https://github.com/linkjiang7/video-processing/releases/download/all-v1.3.0-rc.2/SHA256SUMS.txt)对照。如启动时报缺少 WebView2，可查看[微软提供的运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。
 
 ![映匣 Windows 工具箱首页](docs/home.png)
 

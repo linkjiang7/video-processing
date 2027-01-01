@@ -114,6 +114,41 @@ globalThis.YXRepair=(()=>{
   if(!count||count>w*h*.7)fail('白字选区异常，请放大画面重新框选');
   return pix
  }
+ // Scale the visible selection from its original stencil every time. The
+ // worker and the editor both consume the same resulting, bounded bitmap.
+ function adjustInk(ink,margin){
+  if(!Number.isInteger(margin)||margin<-1||margin>2)fail('请重新选择白字边缘');
+  const {w,h,key}=ink,base=ink.base||ink.bits;
+  const original=whitePixels({w,h,bits:base},w,h);
+  const radius=Math.abs(margin),stride=w+1,bytes=Math.ceil(w/8);
+  const sums=new Uint32Array((h+1)*stride),packed=new Uint8Array(h*bytes);
+  for(let y=0;y<h;y++){
+   let n=0;
+   for(let x=0;x<w;x++){
+    if(original[y*w+x])n++;
+    sums[(y+1)*stride+x+1]=sums[y*stride+x+1]+n
+   }
+  }
+  let area=0;
+  for(let y=0;y<h;y++){
+   const top=Math.max(0,y-radius)*stride,bottom=Math.min(h,y+radius+1)*stride;
+   for(let x=0;x<w;x++){
+    const l=Math.max(0,x-radius),r=Math.min(w,x+radius+1);
+    const count=sums[bottom+r]+sums[top+l]-sums[top+r]-sums[bottom+l];
+    if(margin<0?count===9:count>0){
+     packed[y*bytes+(x>>3)]|=128>>(x%8);area++
+    }
+   }
+  }
+  if(!area)fail('收窄后没有笔画，已保留当前范围');
+  if(area*100>w*h*62)fail('扩展范围过大，已保留当前范围。请减少扩展或改用整框');
+  let data='';
+  for(let i=0;i<packed.length;i+=4096)data+=String.fromCharCode(...packed.subarray(i,i+4096));
+  const result={w,h,bits:btoa(data),percent:Math.round(area*100/(w*h))};
+  if(key!==undefined)result.key=key;
+  if(margin){result.base=base;result.margin=margin}
+  return result
+ }
  const overlays=new WeakMap();
  function whiteOverlay(ink){
   if(overlays.has(ink))return overlays.get(ink);
@@ -359,5 +394,5 @@ globalThis.YXRepair=(()=>{
   }else graph.push('[v'+current+']format=yuv420p[cleaned]');
   return graph.join(';')
  }
- return {apply,bounds,trace,videoGraph,whiteSize,whiteText,photoWhite,drawWhite}
+ return {apply,bounds,trace,groups,fill,check,videoGraph,whiteSize,whiteText,photoWhite,drawWhite,adjustInk}
 })();

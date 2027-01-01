@@ -14,7 +14,8 @@ window.createRepairEditor=({root,file,src,thumb,options,local,notify,changed,sam
  let drag=null,time=0,destroyed=false,ready=false,fallback=false,pending=false,request=0,frameTimer,raf,lastError='';
  const undo=[],redo=[];
  const point=()=>items[hot],active=z=>!video||time>=z.start-1e-6&&time<z.end-1e-6;
- const state=()=>({items:copy(items),hot,time});
+ // The stencil is immutable. Share it between undo states on large photos.
+ const state=()=>({items:items.map(z=>({...z,...(z.points?{points:copy(z.points)}:{})})),hot,time});
  const store=prior=>{undo.push(prior);if(undo.length>40)undo.shift();redo.length=0};
  const el=sel=>root.querySelector(sel);
  const button=(name,txt,title='',off=false)=>'<button type="button" data-wm="'+name+'"'+(title?' aria-label="'+title+'" title="'+title+'"':'')+(off?' disabled':'')+'>'+txt+'</button>';
@@ -87,6 +88,7 @@ window.createRepairEditor=({root,file,src,thumb,options,local,notify,changed,sam
   if(aiTicket?.key===key)return false;
   const job=aiTicket={key,controller:new AbortController(),id:crypto.randomUUID(),sent:false};
   const opts={aiRepair:true,time,regions:copy(items),ticket:job.id};
+   for(const region of opts.regions)if(region.ink)delete region.ink.base;
   aiTimer=setTimeout(async()=>{
    if(destroyed||job!==aiTicket)return;
    try{
@@ -385,13 +387,17 @@ window.createRepairEditor=({root,file,src,thumb,options,local,notify,changed,sam
     html+='<details class="rx-exact"'+(settings.querySelector('.rx-exact')?.open?' open':'')+'><summary>调整像素位置 <span>'+(r-x)+' × '+(b-y)+' px</span></summary>'+
      '<div class="rx-size">'+field('x','左侧',x,W-1,0,1)+field('y','顶部',y,H-1,0,1)+field('w','宽度',r-x,W-x,1,1)+field('h','高度',b-y,H-y,1,1)+'</div></details>'
     const help=video?'深色背景上的固定白字，可先取样 5 帧，减少对画面的影响。':'深色背景上的白字可单独提取，保留字间细节。字迹周围请留一点空隙。';
-    const success=video?'绿色覆盖选中的字迹。调整位置或时间后请重新提取。':'绿色覆盖选中的字迹。请检查是否误选白色物体，调整选框后需重新提取。';
+    const margin=z.ink?.margin||0;
+   const edges=z.ink?'<div class="rx-edges" role="group" aria-label="白字边缘，单位像素">'+
+    [[-1,'收窄 1'],[0,'原范围'],[1,'外扩 1'],[2,'外扩 2']].map(([value,tag])=>
+     '<button type="button" data-wm="margin" data-px="'+value+'" aria-pressed="'+(margin===value)+'">'+tag+'</button>').join('')+'</div>':'';
+    const success=video?'绿色为选区。残留白边可外扩 1–2 像素，误选背景可收窄。改时间或位置后请重新提取。':'绿色为选区。残留白边可外扩 1–2 像素，误选背景可收窄。移动选框后请重新提取。';
     whiteTip=scan?(video?'正在分析这个时间段，可取消。':'正在从原图提取白字，可取消。'):z.ink?success:
      z.white?(warning||'选框已调整。请重新提取，或改用整框修补。'):help;
     const label=scan?'<span class="rx-progress">'+(video?'取样 0 / 5':'正在提取')+'</span>':z.ink?'已选白字 · 占框内 '+z.ink.percent+'%':z.white?'等待提取':'整框修补';
     html+='<div class="rx-white'+(z.white?' enabled':'')+'"><div class="rx-mode"><strong>'+label+'</strong>'+
      (scan?button('stopScan','取消'):z.ink?button('solid','改用整框'):(z.white?button('solid','整框'):'')+button('white',z.white?'重新提取':'提取白字'))+
-     '</div><div class="rx-note" role="status"></div></div>';
+     '</div>'+edges+'<div class="rx-note" role="status"></div></div>';
    }
    if(video){
     html+='<div class="rx-interval">'+field('start','开始（秒）',seconds(z.start),seconds(duration),0,'any')+field('end','结束（秒）',seconds(z.end),seconds(duration),0,'any')+'</div>'+
@@ -489,6 +495,18 @@ window.createRepairEditor=({root,file,src,thumb,options,local,notify,changed,sam
    update();return
   }
   if(!z)return;
+  if(k==='margin'&&z.ink){
+   const margin=Number(b.dataset.px);
+   if(margin===(z.ink.margin||0))return;
+   try{
+    const adjusted=YXRepair.adjustInk(z.ink,margin);
+    store(state());z.ink=adjusted;view='edit';pan=false;
+    if(!active(z))seek(z.start);
+    update();
+    settings.querySelector('[data-px="'+margin+'"]')?.focus({preventScroll:true})
+   }catch(e){notify(e.message,true)}
+   return
+  }
   if(k==='white'){scanWhite(z);return}
   if(k==='solid'||k==='stopScan'){
    stopScan();store(state());delete z.white;delete z.ink;warning='';view='edit';update();return

@@ -121,6 +121,16 @@ def check_studio():
         assert paper.size==(1440,3120) and paper.getpixel((720,200))[0]>100
         ai=apply('repairImage',dict(aiRepair=True,regions=[dict(type='rect',x=.36,y=.36,w=.28,h=.16)]))
         assert ai.getpixel((120,80))[0] < 165 and ai.getpixel((30,25))==original.getpixel((30,25))
+        # Exercise the bundled NumPy FFT on a periodic pattern with a missing strip.
+        import numpy as np
+        y,x=np.indices((192,256))
+        pattern=np.repeat((76+95*((x//9+y//9)%2))[:,:,None],3,axis=2).astype('u1')
+        test=Image.fromarray(pattern)
+        test.paste("white",(96,82,158,99))
+        test.save(source)
+        ai=apply('repairImage',dict(aiRepair=True,regions=[dict(type='rect',x=96/256,y=82/192,w=62/256,h=17/192)]))
+        diff=np.abs(np.asarray(ai).astype('f')-pattern)
+        assert diff[82:99,96:158].mean()<12 and not diff[:80].any()
 
 
 if __name__=='__main__':

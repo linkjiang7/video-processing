@@ -74,6 +74,18 @@ def run(browser, ws, directory, name, *, video=False, sample=False):
         page.wait_for_timeout(350)
         assert len(previews) == before
         assert 'AI' in page.locator('.rx-hint').inner_text()
+        # A changed stencil must run a fresh preview. Repeatedly adjusting
+        # from the base stencil must not accumulate dilation.
+        original = previews[-1].body()
+        for offset in (1, 0):
+            act('edit')
+            page.locator('[data-wm=margin][data-px="'+str(offset)+'"]').click()
+            act('result')
+            page.wait_for_selector('.rx-ai-wait')
+            rendered()
+            assert len(previews)>before
+            assert (original==previews[-1].body())==(offset==0)
+            before=len(previews)
         if video:
             act('next')
             page.wait_for_selector('.rx-ai-wait')

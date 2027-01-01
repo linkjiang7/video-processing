@@ -44,7 +44,40 @@ window.YXLocal=(()=>{
  const engine=document.getElementById('core-bytes').textContent;
  document.getElementById('worker-code').remove();document.getElementById('core-bytes').remove();
  const android=!!window.YingXiaSave;
- let worker=null,sequence=0,handling=false,active=null;
+ let worker=null,sequence=0,handling=false,active=null,idle=null,serial=0,bridge=null;
+ const nativeAI=android&&!!window.YingXiaAI;
+ const extract=id=>{
+  const node=document.getElementById('yx-'+id);
+  const blob=new Blob([node.textContent]);node.remove();return blob
+ };
+ const neural=nativeAI?{native:true}:document.getElementById('yx-model')&&window.crypto?.subtle?
+  {lib:extract('module'),wasm:extract('wasm'),model:extract('model')}:null;
+ function cancelBridge(){
+  if(!bridge)return;
+  const old=bridge;bridge=null;clearTimeout(old.timer);
+  try{window.YingXiaAI.cancel(old.token)}catch{}
+ }
+ function answer(token,reply){
+  if(!bridge||bridge.token!==token)return;
+  const {owner,id,timer}=bridge;bridge=null;clearTimeout(timer);
+  if(owner===worker)owner.postMessage({id,op:'ai-reply',reply})
+ }
+ if(nativeAI)window.yxNativeResult=answer;
+ function nativeRun(id,bytes){
+  const token=++serial;
+  const timer=setTimeout(()=>{
+   if(bridge?.token!==token)return;
+   try{window.YingXiaAI.cancel(token)}catch{}
+   answer(token,'')
+  },120000);
+  bridge={id,token,timer,owner:worker};
+  try{
+   if(!nativeAI||bytes.length!==192*192*4)throw Error();
+   let raw='';
+   for(let i=0;i<bytes.length;i+=8192)raw+=String.fromCharCode(...bytes.subarray(i,i+8192));
+   if(!window.YingXiaAI.run(token,btoa(raw)))answer(token,'')
+  }catch{answer(token,'')}
+ }
  const uid=()=>Array.from(crypto.getRandomValues(new Uint8Array(12)),v=>v.toString(16).padStart(2,'0')).join('');
  const categories={
   image:['jpg','jpeg','png','jfif','webp','gif','avif','bmp','heic','heif','tif','tiff'],
@@ -54,23 +87,34 @@ window.YXLocal=(()=>{
  const names={wallpaper:'拍立得壁纸',watermark:'图片加水印',live:'实况',convert:'图片转换',shrink:'图片压缩',privacy:'清除EXIF',repairImage:'图片去水印',repairVideo:'视频去水印',stitch:'长图拼接',reverse:'视频倒放',gif:'动图',extract:'提取音频',rotate:'镜像旋转',speed:'变速',videozip:'视频压缩',audio:'音频转换',trim:'音频裁剪'};
  const quiet=()=>new Promise(r=>setTimeout(r,0));
  const busy=j=>j.status==='queued'||j.status==='running';
- function terminate(){if(worker)worker.terminate();worker=null}
+ function terminate(){clearTimeout(idle);cancelBridge();if(worker)worker.terminate();worker=null}
+ function interrupt(job){
+  if(!job)return;
+  job.status='cancelled';
+  if(active?.job===job){terminate();active.reject(Error('已取消'));active=null}
+ }
  function runOne(data,progress,job){
   return new Promise((resolve,reject)=>{
+   clearTimeout(idle);
    const id=++sequence;
+   if(data.options?.aiRepair)data.neural=neural;
    if(!worker){
     worker=new Worker(workerUrl);data.binary=engine
    }
    active={job,reject};
    worker.onmessage=({data:d})=>{
     if(d.id!==id)return;
+    if(d.neural){nativeRun(id,d.neural);return}
     if(d.progress!==undefined){progress?.(d.progress,d.message);return}
     active=null;
+    if(worker?.loadedAI)idle=setTimeout(()=>{if(!active)terminate()},45000);
     if(d.error){reject(Error(d.error));return}
     resolve(d.answer)
    };
    worker.onerror=e=>{active=null;terminate();reject(Error(e.message||'处理组件加载失败，请使用新版 Chrome 或 Edge'))};
-   worker.postMessage({...data,id})
+   if(data.neural)worker.loadedAI=true;
+   try{worker.postMessage({...data,id})}
+   catch(e){active=null;terminate();reject(e)}
   })
  }
  async function pump(){
@@ -97,7 +141,8 @@ window.YXLocal=(()=>{
  function drop(id){
   const item=source.get(id);if(!item)return;
   URL.revokeObjectURL(item.url);if(item.preview)URL.revokeObjectURL(item.preview);
-  source.delete(id)
+  source.delete(id);
+  if(worker?.loadedAI)worker.postMessage({op:'forgetAI'})
  }
  async function convert(j,inputs,p){
   const groups=['stitch','wallpaper'].includes(j.tool)?[inputs]:inputs.map(item=>[item]);
@@ -134,6 +179,7 @@ window.YXLocal=(()=>{
  function submit({tool,files,options},label){
   if(['repairImage','repairVideo'].includes(tool)&&files.length!==1)throw Error('去水印每次处理一个文件');
   if(['watermark','wallpaper'].includes(tool))YXStudio.validate(tool,files.length,options);
+  if(options?.aiRepair&&(!neural||!['repairImage','repairVideo'].includes(tool)))throw Error('此版本没有该 AI 功能，请关闭 AI 或改用 Windows 版');
   const entries=files.map(id=>source.get(id));
   if(!entries.length||entries.some(x=>!x))throw Error('素材不可用，请重新选择');
   if(Object.values(jobs).filter(busy).length>=10)throw Error('有较多任务等待中，请稍后再试');
@@ -147,12 +193,24 @@ window.YXLocal=(()=>{
  }
  function cancel(id){
   const job=jobs[id];if(!job||!busy(job))return;
-  job.status='cancelled';job.message='已取消';
-  if(active?.job===job){terminate();active.reject(Error('已取消'));active=null}
+  job.message='已取消';interrupt(job)
+ }
+ async function predict(id,options,signal){
+  const entry=source.get(id);
+  if(!neural||!entry||!['image','video'].includes(entry.info.kind))throw Error('请重新选择素材');
+  const job={status:'queued'},abort=()=>interrupt(job);
+  if(signal.aborted)throw Error('已取消');
+  signal.addEventListener('abort',abort,{once:true});
+  try{
+   const items=[{file:entry.file,info:entry.info}];
+   const result=await request({op:'ai-preview',tool:entry.info.kind==='video'?'repairVideo':'repairImage',items,options:{...options,format:'png'}},null,job);
+   if(signal.aborted)throw Error('已取消');
+   return await createImageBitmap(result[0].blob)
+  }finally{signal.removeEventListener('abort',abort)}
  }
  async function api(path,data,deck){
   const [key,id]=path.split('/');
-  if(key==='info')return {types:categories,remote:false,offline:true,android,dest:'保存到设备'};
+  if(key==='info')return {types:categories,remote:false,offline:true,android,aiPhoto:!!neural,aiVideo:!!neural,dest:'保存到设备'};
   if(key==='photo-white'){
    const item=source.get(id);
    if(!item||item.info.kind!=='image')throw Error('请重新选择图片');
@@ -218,7 +276,7 @@ window.YXLocal=(()=>{
   if(!item)throw Error('素材已移除');
   return request({op:'frame',file:item.file,time})
  }
- return {api,add,frame,url:(id,thumb=false)=>{const it=source.get(id);return it?(thumb?it.preview:it.url):''},
+ return {api,add,frame,predict,url:(id,thumb=false)=>{const it=source.get(id);return it?(thumb?it.preview:it.url):''},
          download,android,blob:id=>output.get(id)?.blob,saving:()=>!!saving,
          working:()=>!!saving||Object.values(jobs).some(busy),hasResults:()=>output.size>0}
 })();

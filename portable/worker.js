@@ -236,7 +236,7 @@ async function encode(canvas,ext,q){
   return new Blob([read('out.'+ext)],{type:fileTypes[ext]})
  })
 }
-async function imageJob(tool,items,o){
+async function imageJob(tool,items,o,neural,preview=false){
  const {file,info}=items[0];
  if(tool==='wallpaper'||tool==='watermark'){
   YXStudio.validate(tool,items.length,o);
@@ -265,6 +265,14 @@ async function imageJob(tool,items,o){
  if(tool==='repairImage'){
   const ext=o.format||'png';
   if(!['png','jpg','webp'].includes(ext))throw Error('请选择 PNG、JPG 或 WebP');
+  if(o.aiRepair&&ext==='png'){
+   const cached=YXNeural.cache(info.id,o.regions);
+   if(cached){
+    if(!preview)YXNeural.clear();
+    return [result(cached,'png')]
+   }
+  }
+  if(o.aiRepair&&info.width*info.height>24000000)throw Error('请先将原图缩至 2400 万像素内，或用 Windows 版处理');
   pmsg(.08,'读取原图');
   const im=await decode(file);
   const c=pixels(im.width,im.height);
@@ -273,12 +281,16 @@ async function imageJob(tool,items,o){
    ctx.drawImage(im,0,0);
    im.close();
    pmsg(.26,'修补选区');
-   YXRepair.apply(ctx,o.regions);
+   if(o.aiRepair)await YXNeural.photo(ctx,o.regions,neural);
+   else YXRepair.apply(ctx,o.regions);
    if(ext==='jpg'){
     ctx.globalCompositeOperation='destination-over';ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height)
    }
    pmsg(.85,'保存修补图片');
-   return [result(await encode(c,ext,97),ext)]
+   const blob=await encode(c,ext,97);
+   if(preview)YXNeural.cache(info.id,o.regions,blob);
+   else YXNeural.clear();
+   return [result(blob,ext)]
   }finally{im.close();c.width=c.height=1}
  }
  const privacy=tool==='privacy';
@@ -348,7 +360,87 @@ function reverseVideo(p,info,hasSound){
  }
  return [result(read('out.mp4'),'mp4')]
 }
-async function mediaJob(tool,item,o){
+// The local model sees only one region at a time. Decode bounded batches
+// of cropped pixels, then overlay the original-resolution alpha tiles on a
+// single common frame clock. No full uncompressed video lives in JavaScript.
+async function neuralMovie(path,item,options,source,preview){
+ const {info}=item;
+ const scale=Math.min(1,1920/Math.max(info.width,info.height));
+ const W=Math.max(2,Math.floor(info.width*scale/2)*2),H=Math.max(2,Math.floor(info.height*scale/2)*2);
+ const fps=clamp(info.fps||30,1,60),rate=fps.toFixed(7);
+ const base=['scale='+W+':'+H];
+ if(info.hdr)base.push('zscale=t=linear:npl=100','format=gbrpf32le','zscale=p=bt709','tonemap=tonemap=hable:desat=0','zscale=t=bt709:m=bt709:r=tv');
+ base.push('setpts=PTS-STARTPTS','fps=fps='+rate+':start_time=0:round=near');
+ const {list,total}=YXNeural.sequence(options.regions,W,H,info.duration,fps);
+ const decode=(frame,end,filter,from,to)=>{
+  const count=end-frame,fx=[...base,'trim=start_frame='+frame+':end_frame='+end,'setpts=PTS-STARTPTS',...filter];
+  ff([...inp(path),...videoMap,'-an',...clean,'-vf',fx.join(','),'-frames:v',count,'-vsync','0',
+      '-pix_fmt','rgba','-threads:v','1','-f','rawvideo','frames.rgba'],'读取修补画面',0,from,to);
+  const result=read('frames.rgba');
+  core.FS.unlink('frames.rgba');
+  return result
+ };
+ if(preview){
+  const time=clamp(options.time||0,0,info.duration);
+  const f=Math.min(Math.max(0,Math.round(info.duration*fps)-1),Math.floor((time+.000001)*fps));
+  const bytes=decode(f,f+1,[],.01,.10);
+  if(bytes.length!==W*H*4)throw Error('无法读取当前帧，请稍微往前移动');
+  const im=pixels(W,H),ctx=im.getContext('2d',{willReadFrequently:true});
+  try{
+   ctx.putImageData(new ImageData(new Uint8ClampedArray(bytes.buffer,bytes.byteOffset,bytes.length),W,H),0,0);
+   const visible=options.regions.filter(z=>(z.start??0)<=time+.000001&&time+.000001<(z.end??info.duration));
+   if(visible.length)await YXNeural.photo(ctx,visible,source);
+   return [result(await im.convertToBlob({type:'image/png'}),'png')]
+  }finally{im.width=im.height=1}
+ }
+ const blobs=[],streams=[],graph=['[0:V:0]'+base.join(',')+',format=yuv444p[base0]'];
+ let done=0;
+ const position=()=>.04+.76*done/total;
+ for(const group of list){
+  const {a,b,width,height,x,y}=group;
+  const plan=YXNeural.prepare(group.p);
+  const stride=plan.w*plan.h*4;
+  const size=Math.max(1,Math.floor(16*1024*1024/stride));
+  const parts=[];
+  for(let start=a;start<b;start+=size){
+   const end=Math.min(b,start+size);
+   const raw=decode(start,end,['crop='+[plan.w,plan.h,plan.x,plan.y].join(':')+':exact=1'],position(),position());
+   if(raw.length%stride)throw Error('选区画面不完整，请调整位置');
+   const count=raw.length/stride;
+   if(count!==end-start&&!(count===end-start-1&&end>=Math.round(info.duration*fps)))
+    throw Error('视频帧数与时长不一致，请先转成标准 MP4');
+   for(let i=0;i<count;i++){
+    const data=raw.subarray(i*stride,(i+1)*stride);
+    const announce=()=>pmsg(position(),'本机 AI 修补 · '+(done+1)+' / '+total+' 帧');
+    if(done%5===0)announce();
+    parts.push(await YXNeural.tile(plan,data,start+i,fps,source,announce));
+    done++
+   }
+  }
+  if(!parts.length)continue;
+  const n=blobs.length,name='patch'+n+'.rgba';
+  blobs.push({name,data:new Blob(parts)});
+  streams.push('-f','rawvideo','-pixel_format','rgba','-video_size',width+'x'+height,'-framerate',rate,
+               ...safe,'-i','/overlays/'+name);
+  graph.push('['+(n+1)+':v]setpts=PTS-STARTPTS+'+a+'[patch'+n+']');
+  // Chained overlays in the bundled FFmpeg can advance their n counters
+  // independently. Use the common presentation clock for both boundaries.
+  const when="gte(t+0.000001,"+(a/fps).toFixed(9)+")*lt(t+0.000001,"+((a+parts.length)/fps).toFixed(9)+")";
+  graph.push('[base'+n+'][patch'+n+']overlay=x='+x+':y='+y+
+    ":format=yuv444:enable='"+when+"'[base"+(n+1)+']')
+ }
+ if(!blobs.length)throw Error('选区内没有可修补的帧');
+ const audio=info.hasAudio&&options.sound!==false?[...audioMap,...aac]:['-an'];
+ core.FS.mkdir('/overlays');
+ core.FS.mount(core.FS.filesystems.WORKERFS,{blobs},'/overlays');
+ try{
+  ff([...inp(path),...streams,...clean,'-filter_complex_threads','1','-filter_complex',graph.join(';'),
+      '-map','[base'+blobs.length+']',...audio,...encodeVideo(16,'veryfast'),
+      '-movflags','+faststart','out.mp4'],'合成修补视频',info.duration,.81,.98);
+  return [result(read('out.mp4'),'mp4')]
+ }finally{core.FS.unmount('/overlays')}
+}
+async function mediaJob(tool,item,o,neural,preview=false){
  const {file,info}=item;
  return withFiles([file],async([p])=>{
   const hasSound=info.hasAudio&&o.sound!==false,audio=hasSound?[...audioMap,...aac]:['-an'];
@@ -401,6 +493,7 @@ async function mediaJob(tool,item,o){
    return [result(read('out.gif'),'gif')]
   }
   if(tool==='repairVideo'){
+   if(o.aiRepair)return neuralMovie(p,item,o,neural,preview);
    const scale=Math.min(1,1920/Math.max(info.width,info.height));
    const w=Math.max(2,Math.floor(info.width*scale/2)*2),h=Math.max(2,Math.floor(info.height*scale/2)*2);
    const filters=['scale='+w+':'+h];
@@ -441,7 +534,10 @@ async function mediaJob(tool,item,o){
  })
 }
 onmessage=async ({data})=>{
- const {id,op,items,tool,options}=data;scopeId=id;
+ const {id,op,items,tool,options}=data;
+ if(op==='ai-reply'){YXNeural.nativeResult(data);return}
+ if(op==='forgetAI'){YXNeural.clear();return}
+ scopeId=id;
  try{
   if(data.binary)wasm=data.binary;
   if(op==='init'){postMessage({id,answer:{image:imageExts,audio:audios,video:videos}});return}
@@ -458,7 +554,8 @@ onmessage=async ({data})=>{
    postMessage({id,answer});return
   }
   if(op==='inspect'){postMessage({id,answer:await examine(data.file)});return}
-  const answer=items[0].info.kind==='image'?await imageJob(tool,items,options):await mediaJob(tool,items[0],options);
+  if(options?.aiRepair&&!['repairImage','repairVideo'].includes(tool))throw Error('这个工具暂不支持本机 AI');
+  const answer=items[0].info.kind==='image'?await imageJob(tool,items,options,data.neural,op==='ai-preview'):await mediaJob(tool,items[0],options,data.neural,op==='ai-preview');
   if(!answer.length||answer.some(x=>!x.blob.size))throw Error('没有生成有效输出，请调整参数再试');
   postMessage({id,answer})
  }catch(e){

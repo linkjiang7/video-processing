@@ -1,8 +1,8 @@
 # 在 iPhone 上试用映匣
 
-**[1.3.0 AI 修补试装包](https://github.com/linkjiang7/video-processing/releases/download/all-v1.3.0-rc.1/YingXia-iOS-unsigned.ipa)** 可在 Windows 上使用和旧版相同的签名流程。安装时选择下载的新版 IPA。沿用试装标识 com.linkjiang7.yingxia.trial，更新前请先保存需要的导出结果。[查看新版本校验文件](https://github.com/linkjiang7/video-processing/releases/tag/all-v1.3.0-rc.1)。
+**[1.3.0 RC2 AI 修补试装包](https://github.com/linkjiang7/video-processing/releases/download/all-v1.3.0-rc.2/YingXia-iOS-unsigned.ipa)** 可在 Windows 上使用和旧版相同的签名流程。安装时选择下载的新版 IPA。沿用试装标识 com.linkjiang7.yingxia.trial，更新前请先保存需要的导出结果。[查看新版本校验文件](https://github.com/linkjiang7/video-processing/releases/tag/all-v1.3.0-rc.2)。
 
-新版是 1.3.0（133），支持[本机 AI 去水印、拍立得壁纸和图片加水印](studio.md)。请保留旧版，使用相同的试装账户与签名团队。只更新同一应用，若提示撤销其他证书或卸载，请先取消。
+新版是 1.3.0 RC2（134），支持[本机 AI 去水印、拍立得壁纸和图片加水印](studio.md)。请保留旧版，使用相同的试装账户与签名团队。只更新同一应用，若提示撤销其他证书或卸载，请先取消。
 
 如果要从源码复现，使用已通过验收的构建原件运行以下命令。脚本核对标识、资源和权限声明，只更改试装标识，不会签名，不会覆盖原文件。
 

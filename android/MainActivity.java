@@ -48,6 +48,7 @@ public final class MainActivity extends Activity {
     private ValueCallback<Uri[]> pickCallback;
     private final SaveTarget target=new SaveTarget();
     private boolean destroyed,crashed;
+    private LocalRepair engine;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override public void onCreate(Bundle saved) {
@@ -77,6 +78,12 @@ public final class MainActivity extends Activity {
         settings.setSupportMultipleWindows(false);settings.setJavaScriptCanOpenWindowsAutomatically(false);
         WebView.setWebContentsDebuggingEnabled(false);
         web.addJavascriptInterface(target,"YingXiaSave");
+        engine=new LocalRepair(getAssets(),(id,data)->ui.post(()->{
+            // The response is a numeric token plus Base64 from our encoder.
+            if(!destroyed&&!crashed)web.evaluateJavascript(
+                "window.yxNativeResult&&window.yxNativeResult("+id+",'"+data+"')",null);
+        }));
+        web.addJavascriptInterface(engine,"YingXiaAI");
         web.setWebViewClient(new WebViewClient(){
             @Override public WebResourceResponse shouldInterceptRequest(WebView view,WebResourceRequest req){
                 String url=req.getUrl().toString();
@@ -95,7 +102,7 @@ public final class MainActivity extends Activity {
                 });
             }
             @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail){
-                crashed=true;target.abort();root.removeView(view);view.destroy();
+                crashed=true;engine.close();target.abort();root.removeView(view);view.destroy();
                 loading.setText("系统释放了处理进程，任务未保存。\n点击重新打开，建议换用较短的片段。");
                 loading.setOnClickListener(v->recreate());loading.setVisibility(View.VISIBLE);return true;
             }
@@ -215,9 +222,10 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onDestroy(){
         destroyed=true;
+        if(engine!=null)engine.close();
         target.abort();
         if(pickCallback!=null)pickCallback.onReceiveValue(null);
-        if(!crashed&&web!=null){web.removeJavascriptInterface("YingXiaSave");root.removeView(web);web.destroy();}
+        if(!crashed&&web!=null){web.removeJavascriptInterface("YingXiaAI");web.removeJavascriptInterface("YingXiaSave");root.removeView(web);web.destroy();}
         super.onDestroy();
     }
 }

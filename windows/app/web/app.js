@@ -41,6 +41,7 @@ const bridge=()=>window.pywebview.api;
 const busy=j=>j&&['queued','running'].includes(j.status);
 const type=()=>deck[tool][2];
 const limited=()=>['live','gif','trim'].includes(tool);
+const supportsAI=(name=tool)=>local?(name==='repairImage'?cfg.aiPhoto:cfg.aiVideo):!!cfg.aiRepair;
 const repairing=()=>tool==='repairImage'||tool==='repairVideo';
 const single=()=>limited()||repairing()||tool==='watermark';
 function studioDefaults(k){return ['wallpaper','watermark'].includes(k)?YXStudio.defaults(k):{...options[k]}}
@@ -187,6 +188,7 @@ async function api(path,data){
  if(!res.ok)throw Error(val.error||'请求失败');return val
 }
 async function aiPreview(id,options,signal){
+ if(local)return local.predict(id,options,signal);
  const res=await fetch('repair-preview/'+id,{method:'POST',headers:{'Content-Type':'application/json','X-Yingxia':'1'},body:JSON.stringify(options),signal});
  if(!res.ok){
   let reason;try{reason=(await res.json()).error}catch{}
@@ -298,8 +300,8 @@ function renderAssets(){
  if(repairing()){
   editor=createRepairEditor({root:$('#repair-editor'),file:f,src,thumb:thumb(f),options:prefs,local,notify,changed:renderTask,
    samplePhoto:rect=>api('photo-white/'+f.id,rect),
-   predict:cfg.aiRepair&&!local?(opts,signal)=>aiPreview(f.id,opts,signal):null,
-   stopPrediction:ticket=>api('stop-preview/'+f.id,{ticket}).catch(()=>{})});
+   predict:supportsAI()?(opts,signal)=>aiPreview(f.id,opts,signal):null,
+   stopPrediction:ticket=>!local&&api('stop-preview/'+f.id,{ticket}).catch(()=>{})});
   editor.attach($('#repair-settings'));
   return
  }
@@ -406,14 +408,14 @@ function renderFields(){
   break;
  case 'wallpaper':case 'watermark':html=studioFields();break;
  case 'repairImage':case 'repairVideo':
-  html=cfg.aiRepair&&!local?'<div class="rx-ai">'+toggle('aiRepair','AI 自然修补')+
-   '<small>'+(tool==='repairVideo'?'先暂停看单帧，导出会参考相邻帧。建议先试短片。':'本机补画复杂纹理。白色水印可先「提取白字」，保留字缝细节。')+'</small></div>':'';
+  html=supportsAI()?'<div class="rx-ai">'+toggle('aiRepair','AI 自然修补')+
+   '<small>'+(tool==='repairVideo'?(local?'先用 2–3 秒短片试效果。AI 最长 30 秒、900 帧，复杂运动处理较慢，导出会参考相邻帧。':'先暂停看单帧，导出会参考相邻帧。建议先试短片。'):(local?'首次加载模型需要一点时间。':'')+'白色水印可先「提取白字」，保留字缝细节。')+'</small></div>':'';
   html+='<div id="repair-settings"></div>';
   if(tool==='repairImage'){
    html+=select('format','输出格式',[['png','PNG · 保留透明背景'],['jpg','JPG · 透明区域填白'],['webp','WebP']]);
    if(files.some(f=>f.frames>1||local&&['tiff','tif','webp','avif','png','heic','heif'].includes(f.ext)))html+='<p class="fine">动图或多页图片只处理第一帧。</p>'
   }else html+=toggle('sound','保留原声')+'<p class="fine">导出完整 MP4 视频，选区按画面位置固定。</p>';
-  html+=notice(cfg.aiRepair?'AI 根据周围画面推测遮挡内容，可能出现偏差。请仅处理自有或已获授权的素材。':'适合背景简单的小水印。遮挡的内容会用周围像素补齐，复杂纹理可能留痕。请仅处理自有或已获授权的素材。');
+  html+=notice(supportsAI()?'AI 根据周围画面推测遮挡内容，可能出现偏差。请仅处理自有或已获授权的素材。':'适合背景简单的小水印。遮挡的内容会用周围像素补齐，复杂纹理可能留痕。请仅处理自有或已获授权的素材。');
   break;
  case 'privacy':
   if(files.length){
@@ -649,7 +651,7 @@ function help(){
  <h3>压缩和清理隐私</h3><p>数字越小的目标体积通常会损失更多细节，视频目标值为估算值。清理 EXIF 不会移除画面和文件名里的个人信息。</p>
  <h3>局部去水印</h3><p>请仅处理有权编辑的素材。图片可以框选、用画笔涂抹，或在框选后点「提取白字」保留字间细节。点击「前后对比」查看局部效果。视频中途换位置时，停在新位置出现的第一帧，点「从当前帧换位置」，再拖动新框。固定白字可在分段后逐框点击「提取白字」。绿色表示字迹附近的修补范围，百分比表示选框中的面积占比。改动选框或时间后需要重新提取，也可改用整框。不会自动追踪移动水印。预览按缩小画面估算，请保存后检查成品。</p>
  <h3>拍立得壁纸与图片加水印</h3><p>点选相纸，拖动照片或打开「裁切与缩放」调整取景。锁屏时间和手机边框只供预览。加水印时输入文字，切换「透明度与字号」调整深浅。两种工具均另存 PNG。</p>
- ${cfg.aiRepair?'<h3>AI 自然修补</h3><p>使用本机 LaMa 模型，首次预览需要加载。视频请先试短片，运动和细纹理可能产生重影或闪烁。可关闭 AI 切换到快速模式。</p>':''}
+ ${cfg.aiPhoto?'<h3>AI 自然修补</h3><p>本机 LaMa 模型支持图片和短视频。首次预览会加载模型，复杂纹理可能与原图不同，视频请先试几秒。可随时切回快速模式。</p>':cfg.aiRepair?'<h3>AI 自然修补</h3><p>使用本机 LaMa 模型，首次预览需要加载。视频请先试短片，运动和细纹理可能产生重影或闪烁。可关闭 AI 切换到快速模式。</p>':''}
  <h3>映匣 1.3</h3><p>${local?'此版本全部在设备上处理。请及时保存结果，离开或刷新后任务会被清空。图片支持读取 HEIC，输出 JPG、PNG、WebP、BMP、TIFF、GIF。采用 FFmpeg.wasm、libheif 和 fflate。':'基于 FFmpeg、Pillow 和 WebView2 构建。使用手机连接时，请仅在可信的私人 Wi-Fi 下分享本次访问码。'}</p>`)
 }
 async function mobile(op='state'){
@@ -792,7 +794,7 @@ if(local){
 async function init(){
  try{
  cfg=await api('info');
- if(cfg.aiRepair&&!local)for(const name of ['repairImage','repairVideo']){
+ for(const name of ['repairImage','repairVideo'])if(supportsAI(name)){
   deck[name][1]=name==='repairImage'?'AI 自然修补、画笔与白字提取':'AI 自然修补、白字与分段换位';
   deck[name][4]+=' ai AI 自然修补 智能消除'
  }

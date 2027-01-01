@@ -15,6 +15,8 @@ from PIL import Image, ImageFilter
 import numpy as np
 
 import repair
+import repair_texture
+from repair_motion import BackgroundHistory
 
 MODEL = (Path(sys.executable).parent if getattr(sys, 'frozen', False)
          else Path(__file__).resolve().parents[1]) / 'models' / 'LaMa.onnx'
@@ -129,10 +131,11 @@ def partitions(mask, depth=0, offset=(0, 0)):
 
 class EdgeGuide:
     """Find narrow gaps with visible samples on both sides of a stroke."""
-    def __init__(self, mask, bounds):
+    def __init__(self, mask, bounds, video=False):
         l,t,r,b=bounds
         w,h=mask.size
         self.box = max(l-12,0),max(t-12,0),min(w,r+12),min(h,b+12)
+        self.motion = None
         self.active=None
         self.narrow=False
         if (self.box[2]-self.box[0])*(self.box[3]-self.box[1]) > 4_000_000:
@@ -148,6 +151,8 @@ class EdgeGuide:
         x=x+(l-self.box[0]);y=y+(t-self.box[1])
         center=y*width+x
         self.center=center
+        if video and mark.size <= 150_000 and len(x) <= 40_000:
+            self.motion = BackgroundHistory(mark, (y, x))
         directions=((-1,0),(1,0),(0,-1),(0,1),(-1,-1),(-1,1),(1,-1),(1,1))
         self.adjacent=np.stack([
             (np.clip(y+dy,0,height-1)*width+np.clip(x+dx,0,width-1)).astype('i4')
@@ -200,7 +205,7 @@ class EdgeGuide:
             estimate = estimate + .45*(mean-estimate)
         return estimate
 
-    def refine(self, image, estimate, propagated):
+    def refine(self, image, estimate, propagated, stamp=None):
         if self.active is None:
             return estimate
         crop = image.crop(self.box)
@@ -227,7 +232,10 @@ class EdgeGuide:
         # can influence the estimate. The full edit mask is never enlarged.
         if np.any(confidence):
             blended = self.harmonize(raw, blended)
-        result[self.active] = blended.round().clip(0, 255).astype('uint8')
+        value = blended.round().clip(0, 255).astype('uint8')
+        if self.motion is not None and stamp is not None:
+            value = self.motion.fuse(np.asarray(crop), value, stamp)
+        result[self.active] = value
         return Image.fromarray(result)
 
 
@@ -236,7 +244,8 @@ class Patch:
     def __init__(self, mask, bounds, video=False):
         self.bounds = bounds
         self.write = mask.crop(bounds)
-        self.edges = EdgeGuide(mask, bounds)
+        self.photo_mask = None if video else mask
+        self.edges = EdgeGuide(mask, bounds, video)
         # Sample a small ring of real, unselected pixels (also inside gaps).
         # On a completely flat background the model can copy a similar bright
         # logo from another corner. Bound such outliers to the observed gamut.
@@ -392,7 +401,9 @@ class Patch:
         factors = (self.scale[0]/self.shape[0], self.scale[1]/self.shape[1])
         region = tuple(min(float(self.scale[i%2]), value*factors[i%2]) for i, value in enumerate(self.roi))
         predicted = tile.resize(self.write.size, Image.Resampling.BILINEAR, box=region)
-        predicted = self.edges.refine(image, predicted, propagated)
+        predicted = self.edges.refine(image, predicted, propagated, time)
+        if self.photo_mask is not None and time is None:
+            predicted = repair_texture.refine(image, self.photo_mask, self.bounds, predicted, run)
         predicted = self.constrain(image, predicted)
         if image.mode == 'RGBA':
             alpha = image.crop(self.bounds).getchannel('A')
@@ -640,7 +651,7 @@ def video(path, info, out, options, run):
                    '-af', 'aresample=async=1:first_pts=0', '-t', f'{duration:.7f}']
     else:
         encode += [*media.VIDEO, '-an']
-    encode += [*media.CLEAN, *media.vcodec(17), *color, *media.FAST, out]
+    encode += [*media.CLEAN, *media.vcodec(15, 'medium'), *color, *media.FAST, out]
     clock = 0
     pipe = _Pipeline()
     finished = False

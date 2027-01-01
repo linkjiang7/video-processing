@@ -1,6 +1,12 @@
 # 图片和视频去水印
 
-映匣 1.3.0 在 iPhone、iPad 和 Windows 本机窗口加入 [AI 自然修补](studio.md)。安卓、单文件网页和手机局域网连接保留快速模式。在首页搜索“去水印”即可找到。仅用于自己拥有或获准编辑的素材。处理在本机完成，导出副本，原文件保持不变。
+映匣 1.3.0 RC2 在 iPhone、iPad、Windows 本机窗口、安卓 APK 和单文件 AI 网页中提供 [AI 自然修补](studio.md)。精简版网页和 Windows 手机连接仅提供快速模式。在首页搜索“去水印”即可找到。仅用于自己拥有或获准编辑的素材。处理在本机完成，导出副本，原文件保持不变。
+
+[下载本次 AI 试用版](https://github.com/linkjiang7/video-processing/releases/tag/all-v1.3.0-rc.2) · [同帧对照样片](https://github.com/linkjiang7/video-processing/releases/download/all-v1.3.0-rc.2/YingXia-Studio-Samples.zip)
+
+提取白字后，绿色选区可「收窄 1」「原范围」「外扩 1」或「外扩 2」。每次从最初提取的笔画计算，限于原选框内。过细或太密时会提示调整，修改位置和时间后需要重新提取。安卓和 AI 网页的图片上限为 2400 万像素，视频上限为 30 秒、900 帧，较大的范围还会受到内存限制。
+
+下面的快速修补示例沿用 1.2.0 的素材。各版本的 AI 结果和新版下载步骤见[影像工具指南](studio.md)。
 
 ## 1.2.0 快速模式与旧样片
 

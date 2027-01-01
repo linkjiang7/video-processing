@@ -72,6 +72,142 @@ def check_detail_and_reuse():
     print('stroke detail: hidden pixels excluded, exact reuse and invalidation OK', flush=True)
 
 
+def check_repeating_detail():
+    """Recover repeating structure without reading an occluded donor."""
+    from repair_texture import refine
+    h, w = 169, 227
+    y, x = np.indices((h, w))
+    original = np.stack([61+91*((x//8+y//8)%2)+x//7,
+                         97+104*((x//8+y//8)%2)-y//9,
+                         81+127*((x//8+y//8)%2)], axis=2).astype('u1')
+    bounds = (83, 68, 151, 86)
+    a, b, c, d = bounds
+    mask = Image.new('L', (w, h))
+    mask.paste(255, bounds)
+    solid = Image.new('RGB', (c-a, d-b), (126, 141, 145))
+    target = original[b:d, a:c].astype('f')
+    results = []
+    for ink in ('white', 'black', 'orange'):
+        source = Image.fromarray(original)
+        source.paste(ink, bounds)
+        before = source.tobytes()
+        repaired = refine(source, mask, bounds, solid, media.Runner())
+        assert before == source.tobytes()
+        error = np.abs(np.asarray(repaired) - target).mean()
+        assert error < np.abs(np.asarray(solid) - target).mean()*.25, error
+        results.append(repaired.tobytes())
+    assert len(set(results)) == 1
+    # A second island inside the search zone cannot be a texture sample.
+    second = mask.copy()
+    second.paste(255, (76, 78, 80, 81))
+    assert refine(source, second, bounds, solid, media.Runner()) is solid
+    alpha = source.convert('RGBA')
+    alpha.putpixel((68, 71), (0, 0, 0, 0))
+    assert refine(alpha, mask, bounds, solid, media.Runner()) is solid
+    # No usable texture: keep the previous estimate byte-for-byte.
+    flat = Image.new('RGB', (w, h), (28, 136, 118))
+    flat.paste('white', bounds)
+    neutral = refine(flat, mask, bounds, solid, media.Runner())
+    assert neutral.tobytes() == solid.tobytes()
+    stop = media.Runner()
+    stop.cancel()
+    expect_stop(lambda: refine(source, mask, bounds, solid, stop), media.Cancelled)
+    print('texture: real repeat, covered colors, disjoint masks, alpha, flat areas and cancellation OK', flush=True)
+
+
+def check_texture_stops_at_foreground():
+    # A sloping edge ends a pattern. The logo covers the transition, so a
+    # match on the patterned side alone must not extend it into the subject.
+    y, x = np.indices((388, 650), dtype='f')
+    tilt = np.pi / 5
+    u = x*np.cos(tilt) + y*np.sin(tilt)
+    v = -x*np.sin(tilt) + y*np.cos(tilt)
+    light = 100 + np.sin(x*.009)*20 + y*.115
+    stripe = light + 15*np.sin(y*.17)
+    stripe += ((np.sin((u+x*.1)*.15) > 0)*63-23)*(v > v.mean()-15)
+    radius = np.hypot((x % 15)-7.5, (y % 28)-14)
+    holes = light + 56*np.clip((radius-5.55)*1.6, -1, 1)
+    foreground = ((x-314+.1*(y-170))**2+(y-157)**2) < 32**2
+    opts = {'regions': [dict(type='rect', x=280/650, y=156/388, w=95/650, h=28/388)]}
+    for surface, seed, noise in ((stripe, 9219, 1.8), (holes, 9876, 3.7)):
+        rgb = np.stack((surface*.74+44, surface, surface*.91+2*np.cos(x*.09)), axis=-1)
+        rgb += np.random.default_rng(seed).normal(0, noise, rgb.shape)
+        if surface is holes:
+            rgb[foreground] = [180, 68, 43]
+        clean = np.rint(rgb).clip(0, 255).astype('u1')
+        marked = Image.fromarray(clean)
+        mask = repair.paint_mask(marked.size, opts, media.Runner())
+        bounds = mask.getbbox()
+        marked.paste((255, 241, 246), bounds)
+        reference = clean[np.asarray(mask).astype(bool)].astype('f')
+        # Compare to the real model on the exact same patch, before refinement.
+        with patch.object(natural.repair_texture, 'refine',
+                          wraps=natural.repair_texture.refine) as refine:
+            restored = natural.photo(marked, opts, media.Runner())
+        refine.assert_called_once()
+        prior = np.asarray(refine.call_args.args[3]).reshape(-1, 3)
+        new = np.asarray(restored)[np.asarray(mask).astype(bool)]
+        before = np.abs(prior-reference).mean(axis=1)
+        after = np.abs(new-reference).mean(axis=1)
+        assert after.mean() <= before.mean()+.02, (after.mean(), before.mean())
+        assert (after-before).max() < 15, (after-before).max()
+    print('texture: pattern must stop at an angled edge and a colored foreground', flush=True)
+
+
+def check_background_history():
+    from repair_motion import BackgroundHistory
+    # Asymmetric fields catch mistakes in the x/y sign and row stride.
+    for w,h,dx,dy in ((88,45,4,0),(52,75,-4,4),(55,78,0,-4)):
+        y,x = np.indices((h,w))
+        mask = (x>=21) & (x<24) & (y>=17) & (y<20)
+        # A second hole sits inside the same motion window.
+        mask[21:24,25:28] = True
+        active = np.where(mask)
+        def background(k):
+            level = 100+((x+k*dx)*37+(y+k*dy)*11)%101
+            return np.repeat(level[:,:,None],3,axis=2).astype('u1')
+        clean = background(1)
+        results = []
+        for ink in (0,255):
+            state = BackgroundHistory(mask,active)
+            old,cur = background(0),clean.copy()
+            old[mask]=ink
+            cur[mask]=255-ink
+            copy = cur.copy()
+            first = background(0)[mask]
+            estimate = clean[mask]-30
+            assert np.array_equal(state.fuse(old,first,0.),first)
+            value = state.fuse(cur,estimate,1/30)
+            assert np.array_equal(copy,cur)
+            assert np.abs(value.astype(int)-clean[mask]).max()<12
+            assert not state.history[0][1][mask].any()
+            results.append(value)
+        assert np.array_equal(*results)
+    for t,level in [(0.,56),(.40,56),(-.03,56),(.03,207)]:
+        history = BackgroundHistory(mask,active)
+        history.fuse(np.full_like(clean,56),np.full_like(estimate,57),0.)
+        result = history.fuse(np.full_like(clean,level),estimate,t)
+        assert np.array_equal(result,estimate)
+        assert len(history.history)==1
+    for i in range(16):
+        history.fuse(clean,estimate,1.+i/30)
+    assert len(history.history)==6
+    # Every change in the union starts afresh, even if the new bounds match.
+    state=natural.Timeline(dict(width=55,height=78,duration=1),dict(regions=[
+        rect(20,14,9,12,W=55,H=78,start=0,end=.15),
+        rect(20,14,9,12,W=55,H=78,start=.10,end=.30)]))
+    last=None
+    with patch.object(natural,'infer',side_effect=lambda x,*args:x.copy()) as net:
+        for t,refresh in [(0,True),(.04,False),(.10,True),(.15,True)]:
+            im=Image.fromarray(clean)
+            state.apply(im,t,media.Runner())
+            assert (last is not state.patches[0])==refresh
+            last=state.patches[0]
+        state.apply(im,.30,media.Runner())
+        assert not state.patches and net.call_count==3
+    print('history: source pixels, motion signs, masks, cuts, timestamps and memory bound OK',flush=True)
+
+
 def check_planar():
     # Odd display dimensions, padded stride, all four chroma phases.
     rng = np.random.default_rng(273)
@@ -191,6 +327,9 @@ if __name__=='__main__':
         check_detail_and_reuse()
         check_photo(root)
         check_planar()
+        check_repeating_detail()
+        check_texture_stops_at_foreground()
+        check_background_history()
         check_temporal()
         check_color_pipe(root)
         check_video(root)

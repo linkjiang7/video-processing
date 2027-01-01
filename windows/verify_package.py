@@ -15,7 +15,7 @@ from build import ROOT, FF_FILES, MODEL_SHA, require_hash
 def verify_bundle(app):
     exe = CArchiveReader(str(app / "映匣.exe"))
     pyz = exe.open_embedded_archive("PYZ.pyz")
-    for name in ("main", "media", "service", "livephoto", "repair", "studio", "natural"):
+    for name in ("main", "media", "service", "livephoto", "repair", "studio", "natural", "repair_motion", "repair_texture"):
         code = marshal.loads(exe.extract(name)) if name == "main" else pyz.extract(name)
         source = (ROOT / "app" / (name + ".py")).read_bytes()
         compiled = compile(source, code.co_filename, "exec", dont_inherit=True, optimize=0)
